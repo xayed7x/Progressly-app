@@ -26,13 +26,18 @@ async function checkOnboardingStatus(token: string): Promise<boolean> {
 
 export async function middleware(req: NextRequest) {
   const res = NextResponse.next()
+  const pathname = req.nextUrl.pathname;
+
+  // Skip session check for auth callback route to prevent redundant/conflicting requests
+  if (pathname === '/auth/callback') {
+    return res;
+  }
+
   const supabase = createMiddlewareClient({ req, res })
 
   const {
     data: { session },
   } = await supabase.auth.getSession()
-
-  const pathname = req.nextUrl.pathname;
 
   // Public routes that don't require authentication
   const publicRoutes = ['/', '/login', '/auth/callback'];

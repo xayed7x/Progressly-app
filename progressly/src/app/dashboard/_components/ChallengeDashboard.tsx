@@ -93,7 +93,7 @@ export function ChallengeDashboard({
 }: ChallengeDashboardProps) {
   const [showHeatmap, setShowHeatmap] = useState(false);
   const [commitmentProgress, setCommitmentProgress] = useState<Record<string, CommitmentProgress>>({});
-  const [activeLogTab, setActiveLogTab] = useState("quick");
+  const [activeLogTab, setActiveLogTab] = useState("manual");
 
   const today = new Date().toISOString().split('T')[0];
 
@@ -171,100 +171,111 @@ export function ChallengeDashboard({
     <div className="space-y-6">
       {/* Challenge Header */}
       {/* Challenge Header - Hero Section */}
-      <Card variant="elevated" padding="lg">
-        <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between px-1 py-2">
+        <div className="flex items-center gap-3">
+          {/* Small circular progress ring */}
+          <div className="relative w-10 h-10 flex-shrink-0">
+            <svg className="w-10 h-10 -rotate-90" viewBox="0 0 36 36">
+              <circle cx="18" cy="18" r="15.9" fill="none" 
+                stroke="rgba(255,255,255,0.1)" strokeWidth="3" />
+              <circle cx="18" cy="18" r="15.9" fill="none"
+                stroke="#f5c542" strokeWidth="3"
+                strokeDasharray={`${overallProgress} ${100 - overallProgress}`}
+                strokeLinecap="round" />
+            </svg>
+            <span className="absolute inset-0 flex items-center justify-center 
+              text-[9px] font-bold text-accent1">
+              {overallProgress}%
+            </span>
+          </div>
+          {/* Challenge name + day */}
           <div>
-            <Typography variant="h2" className="font-serif">{challenge.name}</Typography>
-            <Typography variant="body-sm" color="muted">
+            <Typography variant="body" weight="medium" 
+              className="leading-tight">{challenge.name}</Typography>
+            <Typography variant="caption" color="muted">
               Day {currentDayNumber} of {challenge.duration_days}
             </Typography>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="text-center">
-              <Typography variant="display" className="text-accent1">{overallProgress}%</Typography>
-              <Typography variant="caption" color="muted">Today</Typography>
-            </div>
-            {currentStreak > 0 && (
-              <div className="text-center px-3 py-1 bg-orange-500/10 rounded-lg border border-orange-500/20">
-                <Typography variant="h3" className="text-orange-400">🔥 {currentStreak}</Typography>
-                <Typography variant="caption" color="muted">Streak</Typography>
-              </div>
-            )}
-          </div>
         </div>
-      </Card>
+        {/* Streak badge — only if active */}
+        {currentStreak > 0 && (
+          <div className="flex items-center gap-1 px-2 py-1 
+            bg-orange-500/10 rounded-full border border-orange-500/20">
+            <span className="text-sm">🔥</span>
+            <Typography variant="caption" className="text-orange-400 font-bold">
+              {currentStreak}
+            </Typography>
+          </div>
+        )}
+      </div>
 
       {/* Today's Commitments - MOVED BEFORE Log Center per design-inspiration.md */}
-      <div className="space-y-3">
-        <Typography variant="h3" as="h3" className="flex items-center gap-2">
-          <Target className="w-5 h-5" />
+      <div className="space-y-2">
+        <Typography variant="caption" color="muted" 
+          className="uppercase tracking-wider px-1">
           Today's Commitments
         </Typography>
-        
-        <div className="grid gap-3">
+
+        <div className="flex flex-col gap-2">
           {challenge.commitments.map((commitment) => {
             const progress = commitmentProgress[commitment.id];
             const isComplete = progress?.status === 'complete';
-            
+            const percentage = progress?.percentage || 0;
+
             return (
-              <Card 
+              <div
                 key={commitment.id}
-                variant={isComplete ? "default" : "default"}
-                hoverable
-                className={`transition-all ${
-                  isComplete 
+                className={`flex items-center gap-3 px-3 py-2 rounded-xl
+                  border transition-all
+                  ${isComplete 
                     ? 'bg-green-500/10 border-green-500/20' 
-                    : ''
-                }`}
+                    : 'bg-white/5 border-white/10'
+                  }`}
               >
-                <CardContent className="py-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        {isComplete ? (
-                          <CheckCircle2 className="w-5 h-5 text-green-500" />
-                        ) : (
-                          <Clock className="w-5 h-5 text-white/40" />
-                        )}
-                        <Typography variant="body" weight="medium">{commitment.habit}</Typography>
-                        <span className="text-xs px-2 py-0.5 bg-white/10 rounded text-white/70">
-                          {commitment.category}
-                        </span>
-                      </div>
-                      
-                      {/* Progress bar */}
-                      <div className="mt-2">
-                        <div className="flex items-center justify-between mb-1">
-                          <Typography variant="body-sm" color="muted">
-                            {commitment.target === 'complete' 
-                              ? (isComplete ? 'Completed' : 'Not started')
-                              : `${progress?.actual || 0} / ${commitment.target} ${commitment.unit}`
-                            }
-                          </Typography>
-                          <Typography variant="body-sm" weight="bold" className={isComplete ? 'text-green-500' : 'text-accent1'}>
-                            {progress?.percentage || 0}%
-                          </Typography>
-                        </div>
-                        <div className="h-3 bg-white/10 rounded-full overflow-hidden">
-                          <div 
-                            className={`h-full rounded-full transition-all duration-500 ${
-                              isComplete ? 'bg-green-500' : 
-                              (progress?.percentage || 0) > 50 ? 'bg-yellow-500' : 'bg-accent1'
-                            }`}
-                            style={{ width: `${progress?.percentage || 0}%` }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                    
-                    {!isComplete && (
-                      <Button variant="ghost" size="icon" className="ml-4 text-white/60 hover:text-white hover:bg-white/10">
-                        <Play className="w-4 h-4" />
-                      </Button>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
+                {/* Small ring */}
+                <div className="relative w-8 h-8 flex-shrink-0">
+                  <svg className="w-8 h-8 -rotate-90" viewBox="0 0 36 36">
+                    <circle cx="18" cy="18" r="15.9" fill="none"
+                      stroke="rgba(255,255,255,0.1)" strokeWidth="4" />
+                    <circle cx="18" cy="18" r="15.9" fill="none"
+                      stroke={isComplete ? "#22c55e" : "#f5c542"}
+                      strokeWidth="4"
+                      strokeDasharray={`${percentage} ${100 - percentage}`}
+                      strokeLinecap="round" />
+                  </svg>
+                  <span className="absolute inset-0 flex items-center 
+                    justify-center text-[8px] font-bold text-white/70">
+                    {percentage}%
+                  </span>
+                </div>
+
+                {/* Habit name + progress text */}
+                <div className="flex-1 min-w-0">
+                  <Typography variant="body-sm" weight="medium" 
+                    className="truncate">{commitment.habit}</Typography>
+                  <Typography variant="caption" color="muted">
+                    {commitment.target === 'complete'
+                      ? (isComplete ? 'Completed' : 'Not started')
+                      : `${progress?.actual || 0} / ${commitment.target} ${commitment.unit}`
+                    }
+                  </Typography>
+                </div>
+
+                {/* Category tag */}
+                <span className="text-[10px] px-2 py-0.5 bg-white/10 
+                  rounded-full text-white/60 flex-shrink-0">
+                  {commitment.category}
+                </span>
+
+                {/* Play button */}
+                {!isComplete && (
+                  <Button variant="ghost" size="icon" 
+                    className="w-7 h-7 text-white/40 hover:text-white 
+                    hover:bg-white/10 flex-shrink-0">
+                    <Play className="w-3 h-3" />
+                  </Button>
+                )}
+              </div>
             );
           })}
         </div>

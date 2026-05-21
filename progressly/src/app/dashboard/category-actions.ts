@@ -8,7 +8,8 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
 // --- Action to CREATE a new category ---
 export async function createCategory(formData: FormData) {
-  const supabase = createServerActionClient({ cookies });
+  const cookieStore = await cookies();
+  const supabase = createServerActionClient({ cookies: () => cookieStore as any });
   const { data: { session } } = await supabase.auth.getSession();
   const token = session?.access_token;
 

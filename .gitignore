@@ -57,3 +57,4 @@ venv/
 
 # generated files
 /progressly/public/sw.js
+.env*.local

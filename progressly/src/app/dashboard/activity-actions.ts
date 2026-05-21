@@ -10,7 +10,8 @@ export async function logActivity(
   formData: FormData,
   target_date: string // Add target_date parameter
 ) {
-  const supabase = createServerActionClient({ cookies });
+  const cookieStore = await cookies();
+  const supabase = createServerActionClient({ cookies: () => cookieStore as any });
   const { data: { session } } = await supabase.auth.getSession();
   const token = session?.access_token;
 
@@ -68,7 +69,8 @@ export async function logActivity(
 }
 
 export async function deleteActivity(activityId: number) {
-  const supabase = createServerActionClient({ cookies });
+  const cookieStore = await cookies();
+  const supabase = createServerActionClient({ cookies: () => cookieStore as any });
   const { data: { session } } = await supabase.auth.getSession();
   const token = session?.access_token;
 

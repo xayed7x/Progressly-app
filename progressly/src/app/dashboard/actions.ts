@@ -6,7 +6,8 @@ import { createServerActionClient } from "@supabase/auth-helpers-nextjs";
 import { cookies } from "next/headers";
 
 export async function createGoal(formData: FormData) {
-  const supabase = createServerActionClient({ cookies });
+  const cookieStore = await cookies();
+  const supabase = createServerActionClient({ cookies: () => cookieStore as any });
   const {
     data: { session },
   } = await supabase.auth.getSession();

@@ -6,7 +6,8 @@ import { cookies } from "next/headers";
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000";
 
 async function getAuthHeaders() {
-  const supabase = createServerActionClient({ cookies });
+  const cookieStore = await cookies();
+  const supabase = createServerActionClient({ cookies: () => cookieStore as any });
   const { data: { session } } = await supabase.auth.getSession();
 
   if (!session) {
