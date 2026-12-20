@@ -1,4 +1,8 @@
 /**
+ * NOT RENDERED (intentionally): not functional yet - there is no daily-insight endpoint yet.
+ * Do not mount it on the dashboard until it works end to end.
+ *
+ * 
  * DailyCoachInsight Component
  * Shows AI-generated daily insight on dashboard
  */
