@@ -6,31 +6,21 @@ type ActivityListProps = {
   onActivityUpdated: () => void;
 };
 
+/** Vertical timeline. Activities arrive already sorted by the parent. */
 export default function ActivityList({ activities, onActivityUpdated }: ActivityListProps) {
-  if (!activities || activities.length === 0) {
-    return null;
-  }
-
-  // Activities are already sorted by the parent component.
-  const chronologicalActivities = activities;
-
+  if (!activities || activities.length === 0) return null;
   return (
-    <div className="w-full max-w-lg">
-      {/* The list of activity cards */}
-      <div className="relative space-y-4">
-        {/* The vertical timeline line */}
-        <div className="absolute left-6 top-0 h-full w-0.5 bg-muted" />
-
-        {chronologicalActivities.map((activity, index) => (
-          <ActivityCard 
-            key={activity.id} 
-            activity={activity} 
-            index={index} 
-            onActivityUpdated={onActivityUpdated}
-            isPendingSync={(activity as any).isPendingSync || false}
-          />
-        ))}
-      </div>
-    </div>
+    <ol className="w-full">
+      {activities.map((activity, index) => (
+        <ActivityCard
+          key={activity.id}
+          activity={activity}
+          index={index}
+          isLast={index === activities.length - 1}
+          onActivityUpdated={onActivityUpdated}
+          isPendingSync={(activity as any).isPendingSync || false}
+        />
+      ))}
+    </ol>
   );
 }

@@ -79,7 +79,7 @@ export default function CreateCategoryDialog({
         onInteractOutside={(event) => event.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle className="font-serif text-2xl text-textDark">
+          <DialogTitle className="font-serif text-2xl text-ink">
             Create New Category
           </DialogTitle>
           <DialogDescription>
@@ -88,20 +88,20 @@ export default function CreateCategoryDialog({
         </DialogHeader>
         <form ref={formRef} action={handleFormAction} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="name" className="text-textDark">
+            <Label htmlFor="name" className="text-ink">
               Category Name
             </Label>
             <Input
               id="name"
               name="name"
               placeholder="e.g., Deep Work"
-              className="bg-white"
+              className="bg-raised"
               defaultValue={initialName}
               required
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="color" className="text-textDark">
+            <Label htmlFor="color" className="text-ink">
               Color
             </Label>
             <Input
@@ -113,7 +113,7 @@ export default function CreateCategoryDialog({
               required
             />
           </div>
-          {error && <p className="text-red-500 text-sm font-medium">{error}</p>}
+          {error && <p className="text-warning text-sm font-medium">{error}</p>}
           <DialogFooter>
             <DialogClose asChild>
               <Button type="button" variant="ghost">

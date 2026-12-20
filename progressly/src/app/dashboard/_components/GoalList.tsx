@@ -27,7 +27,7 @@ export default function GoalList({ goals }: GoalListProps) {
     <div className="w-full max-w-lg space-y-4">
       <h2 className="text-xl font-semibold text-secondary">Your Goals</h2>
       {goals.map((goal) => (
-        <Card key={goal.id} className="bg-secondary text-textDark">
+        <Card key={goal.id} className="bg-secondary text-ink">
           <CardContent className="p-4">
             <p>{goal.content}</p>
           </CardContent>

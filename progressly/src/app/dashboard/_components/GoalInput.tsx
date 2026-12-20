@@ -34,7 +34,7 @@ export default function GoalInput() {
 
   return (
     <form action={handleSubmit} ref={formRef}>
-      <Card className="bg-secondary text-textDark w-full max-w-lg">
+      <Card className="bg-secondary text-ink w-full max-w-lg">
         <CardHeader>
           <CardTitle className="font-serif text-2xl">
             What is your main focus today?
@@ -50,14 +50,14 @@ export default function GoalInput() {
             type="text"
             name="goal" // The name attribute is crucial for FormData
             placeholder="e.g., Finalize the Q3 financial report"
-            className="bg-white"
+            className="bg-raised"
             required
           />
         </CardContent>
         <CardFooter>
           <Button
             type="submit"
-            className="w-full bg-accent1 text-primary hover:bg-accent1/90"
+            className="w-full bg-accent text-primary hover:bg-accent/90"
             disabled={isPending} // Disable button while submitting
           >
             {isPending ? "Saving..." : "Save Goal"}

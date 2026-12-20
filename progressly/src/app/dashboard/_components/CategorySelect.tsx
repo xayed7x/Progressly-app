@@ -62,7 +62,7 @@ export default function CategorySelect({
 
   return (
     <Select name={name} value={value} onValueChange={handleValueChange}>
-      <SelectTrigger className="w-full bg-white/5 border-white/10 text-white">
+      <SelectTrigger className="w-full">
         <SelectValue placeholder="Select a category" />
       </SelectTrigger>
       <SelectContent>
@@ -125,7 +125,7 @@ export default function CategorySelect({
             setValue(String(cat.id));
           }}
         >
-          <div className="flex items-center gap-2 p-2 cursor-pointer text-sm text-white/80 hover:bg-white/10 rounded-sm">
+          <div className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg p-2 text-sm text-ink-muted hover:bg-white/5 hover:text-ink">
             <PlusCircle size={16} />
             <span>Create New Category</span>
           </div>

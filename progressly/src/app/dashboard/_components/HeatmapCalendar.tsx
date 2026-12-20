@@ -10,6 +10,7 @@ import useSWR from 'swr';
 import { parseISO } from 'date-fns';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Typography } from '@/components/ui/typography';
+import { Skeleton } from '@/components/ui/skeleton';
 import type { DailyChallengeMetrics } from '@/lib/types';
 import { fetcher } from '@/lib/fetcher';
 import { dateRange, weekdayIndex } from '@/lib/time';
@@ -47,13 +48,12 @@ export function HeatmapCalendar({ challengeId, startDate, endDate, today }: Heat
   }, [data]);
 
   const getColorClass = (completionPct: number | null | undefined): string => {
-    if (completionPct === null || completionPct === undefined) return 'bg-muted';
-    if (completionPct === 0) return 'bg-gray-300 dark:bg-gray-700';
-    if (completionPct < 25) return 'bg-orange-200 dark:bg-orange-900';
-    if (completionPct < 50) return 'bg-yellow-200 dark:bg-yellow-800';
-    if (completionPct < 75) return 'bg-green-200 dark:bg-green-800';
-    if (completionPct < 90) return 'bg-green-400 dark:bg-green-600';
-    return 'bg-green-600 dark:bg-green-500';
+    if (completionPct === null || completionPct === undefined) return 'bg-white/[0.05]';
+    if (completionPct <= 0) return 'bg-white/[0.09]';
+    if (completionPct < 40) return 'bg-accent/25';
+    if (completionPct < 70) return 'bg-accent/50';
+    if (completionPct < 90) return 'bg-accent/75';
+    return 'bg-accent';
   };
 
   // Calendar maths on YYYY-MM-DD strings: no UTC/local date drift.
@@ -84,7 +84,7 @@ export function HeatmapCalendar({ challengeId, startDate, endDate, today }: Heat
   }, [startDate, endDate, metrics, today]);
 
   if (isLoading) {
-    return <div className="animate-pulse h-24 bg-muted rounded" />;
+    return <Skeleton className="h-40 w-full" />;
   }
 
   const dayLabels = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -94,10 +94,10 @@ export function HeatmapCalendar({ challengeId, startDate, endDate, today }: Heat
       <div className="overflow-x-auto">
         <div className="inline-flex flex-col gap-1">
           {/* Day labels */}
-          <div className="flex gap-1 mb-1">
-            <div className="w-3" /> {/* Spacer for alignment */}
+          <div className="flex gap-1 mb-1 items-end">
+            <div className="w-4" />
             {weeks[0]?.map((_, idx) => (
-              <div key={idx} className="w-3 h-3 text-[8px] text-muted-foreground text-center">
+              <div key={idx} className="w-5 h-4 text-[10px] text-ink-muted text-center">
                 {dayLabels[idx]}
               </div>
             ))}
@@ -107,7 +107,7 @@ export function HeatmapCalendar({ challengeId, startDate, endDate, today }: Heat
           {weeks.map((week, weekIdx) => (
             <div key={weekIdx} className="flex gap-1 items-center">
               {/* Week number */}
-              <div className="w-3 text-[8px] text-muted-foreground text-right">
+              <div className="w-4 text-[10px] text-ink-muted text-right">
                 {weekIdx + 1}
               </div>
               
@@ -119,14 +119,14 @@ export function HeatmapCalendar({ challengeId, startDate, endDate, today }: Heat
                 
                 const completion = day.metric?.overall_completion_pct;
                 const colorClass = day.isFuture 
-                  ? 'bg-muted border border-dashed border-muted-foreground/20' 
+                  ? 'bg-transparent shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]' 
                   : getColorClass(completion);
                 
                 return (
                   <Tooltip key={dayIdx}>
                     <TooltipTrigger asChild>
                       <div 
-                        className={`w-3 h-3 rounded-sm cursor-pointer transition-transform hover:scale-125 ${colorClass}`}
+                        className={`w-5 h-5 rounded-[5px] cursor-pointer transition-transform hover:scale-110 ${colorClass}`}
                       />
                     </TooltipTrigger>
                     <TooltipContent side="top" className="text-xs">
@@ -140,8 +140,8 @@ export function HeatmapCalendar({ challengeId, startDate, endDate, today }: Heat
                         })}
                       </div>
                       {!day.isFuture && (
-                        <div className={completion && completion >= 70 ? 'text-green-500' : 'text-orange-500'}>
-                          {completion ?? 0}% complete
+                        <div className={completion && completion >= 70 ? 'text-success' : 'text-warning'}>
+                          {Math.min(100, Math.round(completion ?? 0))}% complete
                         </div>
                       )}
                       {day.isFuture && (
@@ -156,14 +156,13 @@ export function HeatmapCalendar({ challengeId, startDate, endDate, today }: Heat
         </div>
         
         {/* Color legend */}
-        <div className="flex items-center gap-1 mt-3">
+        <div className="flex items-center gap-1.5 mt-3">
           <Typography variant="caption" color="muted">Less</Typography>
-          <div className="w-3 h-3 rounded-sm bg-gray-300 dark:bg-gray-700" />
-          <div className="w-3 h-3 rounded-sm bg-orange-200 dark:bg-orange-900" />
-          <div className="w-3 h-3 rounded-sm bg-yellow-200 dark:bg-yellow-800" />
-          <div className="w-3 h-3 rounded-sm bg-green-200 dark:bg-green-800" />
-          <div className="w-3 h-3 rounded-sm bg-green-400 dark:bg-green-600" />
-          <div className="w-3 h-3 rounded-sm bg-green-600 dark:bg-green-500" />
+          <div className="w-3.5 h-3.5 rounded-[4px] bg-white/[0.09]" />
+          <div className="w-3.5 h-3.5 rounded-[4px] bg-accent/25" />
+          <div className="w-3.5 h-3.5 rounded-[4px] bg-accent/50" />
+          <div className="w-3.5 h-3.5 rounded-[4px] bg-accent/75" />
+          <div className="w-3.5 h-3.5 rounded-[4px] bg-accent" />
           <Typography variant="caption" color="muted">More</Typography>
         </div>
       </div>

@@ -68,7 +68,7 @@ export function EditActivityDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[425px] bg-secondary text-textDark border border-border">
+      <DialogContent className="sm:max-w-[425px] bg-secondary text-ink border border-border">
         <DialogHeader>
           <DialogTitle>Edit Activity</DialogTitle>
         </DialogHeader>
@@ -81,7 +81,7 @@ export function EditActivityDialog({
               value={activityName}
               onChange={(e) => setActivityName(e.target.value)}
               placeholder="What did you do?"
-              className="bg-white"
+              className="bg-raised"
               required
             />
           </div>
@@ -94,7 +94,7 @@ export function EditActivityDialog({
                 type="time"
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="bg-white"
+                className="bg-raised"
                 required
               />
             </div>
@@ -105,7 +105,7 @@ export function EditActivityDialog({
                 type="time"
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="bg-white"
+                className="bg-raised"
                 required
               />
             </div>
@@ -114,7 +114,7 @@ export function EditActivityDialog({
           <div className="space-y-2">
             <Label htmlFor="category">Category</Label>
             <Select value={categoryId} onValueChange={setCategoryId} required>
-              <SelectTrigger className="w-full bg-white">
+              <SelectTrigger className="w-full bg-raised">
                 <SelectValue placeholder="Select a category" />
               </SelectTrigger>
               <SelectContent>

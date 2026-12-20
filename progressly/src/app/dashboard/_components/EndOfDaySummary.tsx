@@ -54,11 +54,11 @@ interface TimeGap {
 }
 
 const MOODS: { value: MoodType; label: string; icon: React.ReactNode }[] = [
-  { value: 'great', label: 'Great', icon: <Smile className="w-6 h-6 text-green-500" /> },
+  { value: 'great', label: 'Great', icon: <Smile className="w-6 h-6 text-success" /> },
   { value: 'good', label: 'Good', icon: <Smile className="w-6 h-6 text-lime-500" /> },
-  { value: 'okay', label: 'Okay', icon: <Meh className="w-6 h-6 text-yellow-500" /> },
+  { value: 'okay', label: 'Okay', icon: <Meh className="w-6 h-6 text-accent" /> },
   { value: 'bad', label: 'Bad', icon: <Frown className="w-6 h-6 text-orange-500" /> },
-  { value: 'terrible', label: 'Terrible', icon: <Frown className="w-6 h-6 text-red-500" /> },
+  { value: 'terrible', label: 'Terrible', icon: <Frown className="w-6 h-6 text-warning" /> },
 ];
 
 const QUICK_FILL_OPTIONS = ['Personal', 'Break', 'Eating', 'Family', 'Leisure', 'Other'];
@@ -208,7 +208,7 @@ export function EndOfDaySummary({
               ) : (
                 activities.map((activity, idx) => (
                   <div key={idx} className="flex items-center gap-3 text-sm">
-                    <Check className="w-4 h-4 text-green-500" />
+                    <Check className="w-4 h-4 text-success" />
                     <span className="font-medium">{activity.activity_name}</span>
                     <span className="text-muted-foreground">
                       {activity.start_time.slice(0, 5)} - {activity.end_time.slice(0, 5)}

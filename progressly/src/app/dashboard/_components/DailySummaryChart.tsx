@@ -1,261 +1,73 @@
 'use client';
 
-import { useState } from 'react';
-import { format, isToday, isYesterday } from 'date-fns';
-import {
-  BarChart,
-  Bar,
-  PieChart,
-  Pie,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
-} from 'recharts';
-import { PieChartData } from '@/lib/types';
-import { defaultCategoryHexColors } from '@/lib/constants';
-import { CATEGORY_CONFIG } from '@/lib/category-config';
+import { useMemo } from 'react';
+import { PieChart, Pie, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import type { PieChartData } from '@/lib/types';
+import { isStudyCategory } from '@/lib/study';
+import { formatMinutes } from '@/lib/format';
+import { EmptyState } from '@/components/ui/empty-state';
+import { PieChartIcon } from 'lucide-react';
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Typography } from '@/components/ui/typography';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Skeleton } from '@/components/ui/skeleton';
+// Charts speak the palette: study time is the amber accent, everything else is
+// a step on a muted neutral scale. Names and durations carry the identity.
+const NEUTRALS = ['#9A9AA3', '#7A7B84', '#5E5F68', '#474850', '#34353C'];
 
-// --- Custom Components for the Chart ---
-
-const CustomTooltip = ({ active, payload }: any) => {
-  if (active && payload && payload.length) {
-    const data = payload[0].payload;
-    const hours = Math.floor(data.duration / 60);
-    const minutes = Math.round(data.duration % 60);
-    const timeString =
-      `${hours > 0 ? `${hours}h` : ''} ${
-        minutes > 0 ? `${minutes}m` : ''
-      }`.trim() || '0m';
-
-    return (
-      <div className="p-2 text-sm bg-primary/90 backdrop-blur-sm border border-white/20 rounded-md shadow-lg text-secondary">
-        <p className="font-bold" style={{ color: defaultCategoryHexColors[data.name] || data.color }}>
-          {data.name}
-        </p>
-        <p className="text-muted-foreground">{`Total: ${timeString}`}</p>
-      </div>
-    );
-  }
-  return null;
-};
-
-// A clean, custom legend that works for both charts
-const CustomLegend = ({ data }: { data: PieChartData[] }) => (
-  <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 mt-4 text-sm text-secondary">
-    {data.map((entry) => (
-      <div key={`legend-${entry.id}`} className="flex items-center gap-2">
-        <div
-          className="w-3 h-3 rounded-sm"
-          style={{
-            backgroundColor: defaultCategoryHexColors[entry.name] || entry.color,
-          }}
-        />
-        <span>{entry.name}</span>
-      </div>
-    ))}
-  </div>
-);
-
-const CustomXAxisTick = (props: any) => {
-  const { x, y, payload } = props;
-  const categoryName = payload.value;
-
-  const getCategoryIcon = (name: string) => {
-    const trimmedName = name ? name.trim() : '';
-    const config = CATEGORY_CONFIG[trimmedName as keyof typeof CATEGORY_CONFIG];
-    if (config && config.icon) {
-      return config.icon;
-    }
-    // Always return a valid icon component
-    return CATEGORY_CONFIG["Default"].icon;
-  };
-
-  const Icon = getCategoryIcon(categoryName);
-
-  return (
-    <g transform={`translate(${x},${y})`}>
-        <foreignObject x={-12} y={0} width={24} height={24}>
-            <div style={{ color: 'hsl(var(--muted-foreground))', textAlign: 'center' }}>
-                <Icon className="w-4 h-4 inline-block" />
-            </div>
-        </foreignObject>
-    </g>
-  );
-};
-
-export const ChartSkeleton = () => (
-  <Card>
-    <CardHeader>
-      <Skeleton className="h-7 w-48" />
-      <Skeleton className="h-4 w-64 mt-1" />
-    </CardHeader>
-    <CardContent className="flex items-center justify-center">
-      <Skeleton className="h-[350px] w-full" />
-    </CardContent>
-  </Card>
-);
-
-// --- Main Chart Component ---
-
-interface DailySummaryChartProps {
-  selectedDate: Date;
-  data: PieChartData[];
+export function chartColor(name: string, neutralIndex: number): string {
+  return isStudyCategory(name) ? '#F5B83D' : NEUTRALS[neutralIndex % NEUTRALS.length];
 }
 
-export function DailySummaryChart({ selectedDate, data }: DailySummaryChartProps) {
-  const [activeTab, setActiveTab] = useState('pie');
+function useColored(data: PieChartData[]) {
+  return useMemo(() => {
+    let n = 0;
+    return data.map((d) => ({ ...d, fill: chartColor(d.name, isStudyCategory(d.name) ? 0 : n++) }));
+  }, [data]);
+}
 
-  // Calculate total time logged
-  const calculateTotalTime = (summaryData: PieChartData[]) => {
-    const totalMinutes = summaryData.reduce((sum, item) => sum + item.duration, 0);
-    return totalMinutes;
-  };
-
-  // Format total minutes into human-readable string
-  const formatTotalTime = (totalMinutes: number) => {
-    const hours = Math.floor(totalMinutes / 60);
-    const minutes = Math.round(totalMinutes % 60);
-
-    if (hours === 0) return `${minutes}m`;
-    if (minutes === 0) return `${hours}h`;
-    return `${hours}h ${minutes}m`;
-  };
-
-  const getSummaryTitle = (date: Date) => {
-    if (isToday(date)) return 'Summary for Today';
-    if (isYesterday(date)) return 'Summary for Yesterday';
-    return `Summary for ${format(date, 'EEEE')}`;
-  };
-
-  const totalTimeLogged = calculateTotalTime(data);
-  const formattedTotalTime = formatTotalTime(totalTimeLogged);
+/** Donut + ranked list of where the day went. Lives in Analytics (not on Home). */
+export function DailySummaryChart({ data, title = "Where today went" }: { data: PieChartData[]; title?: string }) {
+  const colored = useColored(data);
+  const total = colored.reduce((s, d) => s + d.duration, 0);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="font-sans">{getSummaryTitle(selectedDate)}</CardTitle>
-        <CardDescription>
-          {data.length > 0
-            ? `A breakdown of the ${formattedTotalTime} you've logged.`
-            : 'No activities logged for this day.'}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {data.length === 0 ? (
-          <div className="flex items-center justify-center h-[350px]">
-            <Typography variant="body" color="muted">
-              No activities logged for this day.
-            </Typography>
+    <div className="rounded-3xl bg-surface p-5 shadow-[inset_0_0_0_1px_var(--line)]">
+      <h2 className="mb-4 text-lg font-bold text-ink">{title}</h2>
+      {total === 0 ? (
+        <EmptyState
+          icon={<PieChartIcon aria-hidden="true" />}
+          title="Nothing tracked yet today"
+          description="Log a session on Home and your breakdown shows up here."
+        />
+      ) : (
+        <div className="flex flex-col items-center gap-5 sm:flex-row">
+          <div className="h-44 w-44 shrink-0" role="img" aria-label={`Time breakdown, ${formatMinutes(total)} tracked`}>
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={colored} dataKey="duration" nameKey="name" innerRadius={52} outerRadius={80} paddingAngle={2} stroke="none" isAnimationActive={false}>
+                  {colored.map((d) => (
+                    <Cell key={d.id} fill={d.fill} />
+                  ))}
+                </Pie>
+                <Tooltip
+                  contentStyle={{ background: '#1D2029', border: 'none', borderRadius: 12, color: '#ECEAE4' }}
+                  itemStyle={{ color: '#ECEAE4' }}
+                  formatter={(v) => formatMinutes(Number(v))}
+                />
+              </PieChart>
+            </ResponsiveContainer>
           </div>
-        ) : (
-          <Tabs
-            defaultValue="pie"
-            value={activeTab}
-            onValueChange={setActiveTab}
-            className="w-full"
-          >
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger
-                value="pie"
-                className={
-                  activeTab === 'pie'
-                    ? 'bg-accent text-accent-foreground'
-                    : 'bg-muted text-muted-foreground'
-                }
-              >
-                Pie Chart
-              </TabsTrigger>
-              <TabsTrigger
-                value="bar"
-                className={
-                  activeTab === 'bar'
-                    ? 'bg-accent text-accent-foreground'
-                    : 'bg-muted text-muted-foreground'
-                }
-              >
-                Bar Chart
-              </TabsTrigger>
-            </TabsList>
-
-            {/* Pie Chart View */}
-            <TabsContent value="pie">
-              <ResponsiveContainer width="100%" height={350}>
-                <PieChart>
-                  <Tooltip content={<CustomTooltip />} />
-                  <Pie
-                    data={data}
-                    dataKey="duration"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={120}
-                  >
-                    {data.map((entry) => (
-                      <Cell
-                        key={`cell-${entry.id}`}
-                        fill={defaultCategoryHexColors[entry.name] || entry.color}
-                      />
-                    ))}
-                  </Pie>
-                </PieChart>
-              </ResponsiveContainer>
-              <CustomLegend data={data} />
-            </TabsContent>
-
-            {/* Bar Chart View */}
-            <TabsContent value="bar">
-              <ResponsiveContainer width="100%" height={350}>
-                <BarChart
-                  data={data}
-                  margin={{ top: 5, right: 20, left: -10, bottom: 5 }}
-                >
-                  <XAxis
-                    dataKey="name"
-                    stroke="hsl(var(--muted-foreground))"
-                    fontSize={12}
-                    tickLine={false}
-                    axisLine={false}
-                    tick={<CustomXAxisTick />}
-                  />
-                  <YAxis
-                    stroke="hsl(var(--muted-foreground))"
-                    fontSize={12}
-                    tickLine={false}
-                    axisLine={false}
-                    tickFormatter={(value) => `${value}m`}
-                  />
-                  <Tooltip
-                    content={<CustomTooltip />}
-                    cursor={{ fill: 'hsl(var(--muted)/0.3)' }}
-                  />
-                  <Bar dataKey="duration" radius={[4, 4, 0, 0]}>
-                    {data.map((entry) => (
-                      <Cell
-                        key={`cell-${entry.id}`}
-                        fill={defaultCategoryHexColors[entry.name] || entry.color}
-                      />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-              <CustomLegend data={data} />
-            </TabsContent>
-          </Tabs>
-        )}
-      </CardContent>
-    </Card>
+          <ul className="w-full space-y-2">
+            {colored.map((d) => (
+              <li key={d.id} className="flex items-center justify-between gap-3 text-sm">
+                <span className="flex min-w-0 items-center gap-2 text-ink">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: d.fill }} aria-hidden="true" />
+                  <span className="truncate">{d.name}</span>
+                </span>
+                <span className="tnum shrink-0 text-ink-muted">{formatMinutes(d.duration)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }

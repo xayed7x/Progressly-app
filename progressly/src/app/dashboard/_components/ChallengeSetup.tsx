@@ -141,7 +141,7 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-3xl font-bold font-serif text-textDark">
+          <DialogTitle className="text-3xl font-bold font-serif text-ink">
             Create New Challenge
           </DialogTitle>
           {/* Progress indicator */}
@@ -152,7 +152,7 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
                   className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium transition-colors duration-200
                     ${currentStep >= step 
                       ? 'bg-accent text-accent-foreground shadow-sm' 
-                      : 'bg-white text-muted-foreground border border-input'}`}
+                      : 'bg-raised text-muted-foreground border border-input'}`}
                 >
                   {currentStep > step ? <Check className="w-4 h-4" /> : step}
                 </div>
@@ -168,40 +168,40 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
           {/* Step 1: Basic Info */}
           {currentStep === 1 && (
             <div className="space-y-6">
-              <h3 className="text-lg font-medium text-textDark/80">Let's set up your challenge</h3>
+              <h3 className="text-lg font-medium text-ink/80">Let's set up your challenge</h3>
               
               <div className="space-y-2">
-                <Label htmlFor="name" className="text-textDark font-medium">Challenge Name</Label>
+                <Label htmlFor="name" className="text-ink font-medium">Challenge Name</Label>
                 <Input
                   id="name"
                   placeholder="e.g., 100 Days of Deep Work"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="bg-white border-input focus:ring-accent focus:border-accent"
+                  className="bg-raised border-input focus:ring-accent focus:border-accent"
                 />
               </div>
               
               <div className="space-y-2">
-                <Label htmlFor="startDate" className="text-textDark font-medium">Start Date</Label>
+                <Label htmlFor="startDate" className="text-ink font-medium">Start Date</Label>
                 <Input
                   id="startDate"
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="bg-white border-input"
+                  className="bg-raised border-input"
                 />
               </div>
               
               <div className="space-y-2">
-                <Label className="text-textDark font-medium">Duration</Label>
+                <Label className="text-ink font-medium">Duration</Label>
                 <Select 
                   value={durationDays.toString()} 
                   onValueChange={(v) => setDurationDays(parseInt(v))}
                 >
-                  <SelectTrigger className="bg-white border-input">
+                  <SelectTrigger className="bg-raised border-input">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="bg-white z-[200]">
+                  <SelectContent className="bg-raised z-[200]">
                     {DURATION_OPTIONS.map(opt => (
                       <SelectItem key={opt.value} value={opt.value.toString()}>
                         {opt.label}
@@ -217,7 +217,7 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
           {currentStep === 2 && (
             <div className="space-y-6">
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-medium text-textDark/80">Your Daily Commitments</h3>
+                <h3 className="text-lg font-medium text-ink/80">Your Daily Commitments</h3>
                 <Button 
                   variant="outline" 
                   size="sm"
@@ -238,10 +238,10 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
                   {commitments.map((commitment) => (
                     <div 
                       key={commitment.id}
-                      className="flex items-center justify-between p-4 bg-white rounded-lg border border-input shadow-sm"
+                      className="flex items-center justify-between p-4 bg-raised rounded-lg border border-input shadow-sm"
                     >
                       <div>
-                        <p className="font-medium text-textDark">{commitment.habit}</p>
+                        <p className="font-medium text-ink">{commitment.habit}</p>
                         <p className="text-sm text-textLight">
                           {commitment.target === 'complete' 
                             ? 'Complete daily' 
@@ -264,11 +264,11 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
 
               {/* Add Commitment Form */}
               {showAddCommitment && (
-                <div className="border rounded-lg p-4 space-y-4 bg-white shadow-sm">
-                  <h4 className="font-medium text-textDark">New Commitment</h4>
+                <div className="border rounded-lg p-4 space-y-4 bg-raised shadow-sm">
+                  <h4 className="font-medium text-ink">New Commitment</h4>
                   
                   <div className="space-y-2">
-                    <Label className="text-textDark font-medium">Habit Name</Label>
+                    <Label className="text-ink font-medium">Habit Name</Label>
                     <Input
                       placeholder="e.g., Study, Exercise, Meditate"
                       value={newCommitment.habit || ''}
@@ -278,7 +278,7 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
                   </div>
                   
                   <div className="space-y-2">
-                    <Label className="text-textDark font-medium">Category</Label>
+                    <Label className="text-ink font-medium">Category</Label>
                     <Select
                       value={newCommitment.category || ''}
                       onValueChange={(v) => setNewCommitment({...newCommitment, category: v})}
@@ -286,7 +286,7 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
                       <SelectTrigger className="bg-secondary">
                         <SelectValue placeholder="Select category" />
                       </SelectTrigger>
-                      <SelectContent className="bg-white z-[200]">
+                      <SelectContent className="bg-raised z-[200]">
                         {categories.map(cat => (
                           <SelectItem key={cat.id} value={cat.name}>
                             {cat.name}
@@ -297,7 +297,7 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
                   </div>
                   
                   <div className="space-y-2">
-                    <Label className="text-textDark font-medium">Target Type</Label>
+                    <Label className="text-ink font-medium">Target Type</Label>
                     <Select
                       value={newCommitment.unit || 'complete'}
                       onValueChange={(v) => setNewCommitment({
@@ -308,7 +308,7 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
                       <SelectTrigger className="bg-secondary">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className="bg-white z-[200]">
+                      <SelectContent className="bg-raised z-[200]">
                         <SelectItem value="hours">Hours per day</SelectItem>
                         <SelectItem value="minutes">Minutes per day</SelectItem>
                         <SelectItem value="complete">Just complete (yes/no)</SelectItem>
@@ -318,7 +318,7 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
                   
                   {newCommitment.unit && (
                     <div className="space-y-2">
-                      <Label className="text-textDark font-medium">Target Amount</Label>
+                      <Label className="text-ink font-medium">Target Amount</Label>
                       <Input
                         type="number"
                         min={1}
@@ -355,19 +355,19 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
           {/* Step 3: Psychology */}
           {currentStep === 3 && (
             <div className="space-y-6">
-              <h3 className="text-lg font-medium text-textDark/80">Strengthen Your Mindset</h3>
+              <h3 className="text-lg font-medium text-ink/80">Strengthen Your Mindset</h3>
               <p className="text-sm text-textLight">
                 These optional fields help reinforce your commitment and prepare for challenges.
               </p>
               
               <div className="space-y-2">
-                <Label htmlFor="identity" className="text-textDark font-medium">Identity Statement</Label>
+                <Label htmlFor="identity" className="text-ink font-medium">Identity Statement</Label>
                 <Textarea
                   id="identity"
                   placeholder="I am someone who..."
                   value={identityStatement}
                   onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setIdentityStatement(e.target.value)}
-                  className="h-20 bg-white"
+                  className="h-20 bg-raised"
                 />
                 <p className="text-xs text-textLight">
                   Example: "I am someone who shows up every day, even when it's hard."
@@ -375,29 +375,29 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
               </div>
               
               <div className="space-y-2">
-                <Label htmlFor="why" className="text-textDark font-medium">Why Statement</Label>
+                <Label htmlFor="why" className="text-ink font-medium">Why Statement</Label>
                 <Textarea
                   id="why"
                   placeholder="I'm doing this because..."
                   value={whyStatement}
                   onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setWhyStatement(e.target.value)}
-                  className="h-20 bg-white"
+                  className="h-20 bg-raised"
                 />
               </div>
               
               <div className="space-y-2">
-                <Label htmlFor="obstacles" className="text-textDark font-medium">Predicted Obstacles</Label>
+                <Label htmlFor="obstacles" className="text-ink font-medium">Predicted Obstacles</Label>
                 <Textarea
                   id="obstacles"
                   placeholder="What might get in my way..."
                   value={obstaclePrediction}
                   onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setObstaclePrediction(e.target.value)}
-                  className="h-20 bg-white"
+                  className="h-20 bg-raised"
                 />
               </div>
               
               <div className="space-y-2">
-                <Label className="text-textDark font-medium">Success Threshold: {successThreshold}%</Label>
+                <Label className="text-ink font-medium">Success Threshold: {successThreshold}%</Label>
                 <input
                   type="range"
                   min={50}
@@ -416,17 +416,17 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
           {/* Step 4: Review */}
           {currentStep === 4 && (
             <div className="space-y-6">
-              <h3 className="text-lg font-medium text-textDark/80">Review Your Challenge</h3>
+              <h3 className="text-lg font-medium text-ink/80">Review Your Challenge</h3>
               
-              <div className="bg-white border rounded-lg p-5 space-y-4 shadow-sm">
+              <div className="bg-raised border rounded-lg p-5 space-y-4 shadow-sm">
                 <div>
                   <p className="text-sm text-textLight font-medium">Challenge Name</p>
-                  <p className="font-serif text-xl font-bold text-textDark">{name}</p>
+                  <p className="font-serif text-xl font-bold text-ink">{name}</p>
                 </div>
                 
                 <div>
                   <p className="text-sm text-textLight font-medium">Duration</p>
-                  <p className="font-medium text-textDark">
+                  <p className="font-medium text-ink">
                     {durationDays} days starting {new Date(startDate).toLocaleDateString()}
                   </p>
                 </div>
@@ -451,7 +451,7 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
                 {identityStatement && (
                   <div className="pt-2 border-t mt-2">
                     <p className="text-sm text-textLight font-medium">Identity</p>
-                    <p className="text-sm italic text-textDark/80">"{identityStatement}"</p>
+                    <p className="text-sm italic text-ink/80">"{identityStatement}"</p>
                   </div>
                 )}
               </div>
@@ -461,10 +461,10 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
                   <span className="text-lg">🚀</span>
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-textDark">
+                  <p className="text-sm font-bold text-ink">
                     Ready to start your transformation?
                   </p>
-                  <p className="text-xs text-textDark/70 mt-0.5">
+                  <p className="text-xs text-ink/70 mt-0.5">
                     Click "Start Challenge" to begin tracking your progress immediately.
                   </p>
                 </div>
@@ -478,7 +478,7 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
           <Button
             variant="ghost"
             onClick={currentStep === 1 ? onClose : handleBack}
-            className="text-textLight hover:text-textDark hover:bg-secondary"
+            className="text-textLight hover:text-ink hover:bg-secondary"
           >
             <ChevronLeft className="w-4 h-4 mr-1" />
             {currentStep === 1 ? 'Cancel' : 'Back'}
