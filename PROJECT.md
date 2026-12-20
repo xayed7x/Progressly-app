@@ -1,6 +1,6 @@
 # Progressly - Project Constitution
 
-> **Last Updated:** December 20, 2024
+> **Last Updated:** Next.js-only migration (branch `migrate/nextjs-only`)
 > 
 > This is the single source of truth for the Progressly application. Review this file for full context before making any changes.
 
@@ -14,50 +14,60 @@
 
 ## 🏗️ Architecture
 
+**One app.** Progressly is a single Next.js 15 application on Vercel talking to Supabase (Postgres + Auth). There is no separate backend. (`progressly-api/` is the retired FastAPI service, kept only as a reference until the migration is confirmed; see MIGRATION_PLAN.md.)
+
 ### Tech Stack
 
 | Layer | Technology |
 |-------|------------|
-| **Frontend** | Next.js 15 (App Router), TypeScript, TailwindCSS, Recharts |
-| **Backend** | FastAPI (Python), SQLModel |
-| **Database** | PostgreSQL (Supabase) |
-| **Auth** | Supabase Auth (Google OAuth) |
-| **Hosting** | Frontend: Vercel, Backend: Render |
+| **App** | Next.js 15 (App Router, Route Handlers, Server Actions), TypeScript, Tailwind, SWR |
+| **Database** | PostgreSQL on Supabase, **Row Level Security on every table** |
+| **Auth** | Supabase Auth (Google OAuth) via `@supabase/ssr` (cookie session) |
+| **AI coach** | Gemini 2.5 Flash via `@google/genai`, streamed from a Route Handler |
+| **Hosting** | Vercel (app) + Supabase (data/auth) |
+| **Tests / CI** | Vitest; GitHub Actions runs lint, type-check, tests on pull requests |
+
+### How data flows
+```
+Browser ──(cookie session)──> Route Handler / Server Action ──(user's JWT)──> Supabase (RLS)
+```
+- The browser **never queries tables**. The browser Supabase client is used for sign-in only.
+- Server code (`src/server/*`) builds a `Ctx { supabase, userId, timeZone, now }` from the session cookie, so RLS always applies. The service-role key is **not used anywhere**.
+- Route Handlers (`src/app/api/*`) and Server Actions are thin wrappers over `src/server/*`.
 
 ### Directory Structure
-
 ```
 progressly-app/
-├── progressly/                 # Next.js Frontend
-│   └── src/
-│       ├── app/
-│       │   ├── dashboard/      # Main activity tracking + Challenge Dashboard
-│       │   ├── analytics/      # Analytics & Insights (NEW)
-│       │   ├── settings/       # Unified Settings (NEW - replaces /goals, /account)
-│       │   ├── chat/           # AI chat feature
-│       │   ├── auth/           # Authentication
-│       │   └── onboarding/     # New user onboarding
-│       ├── components/ui/      # Reusable UI components
-│       └── lib/                # Utilities, types, API clients, services
-│
-├── progressly-api/             # FastAPI Backend
-│   ├── main.py                 # Main API entry + routers
-│   ├── models.py               # SQLModel database models
-│   ├── routers/                # API route modules
-│   │   ├── activities.py
-│   │   ├── categories.py
-│   │   ├── challenges.py       # Challenge CRUD + abandon
-│   │   ├── targets.py
-│   │   ├── ai.py
-│   │   └── goals.py
-│   └── dependencies.py         # Auth & DB dependencies
-│
-├── schema.sql                  # Database schema reference
-├── PROGRESS.md                 # Session-by-session progress tracker
-└── PROJECT.md                  # This file (constitution)
+├── progressly/                  # the Next.js app (the whole product)
+│   ├── src/
+│   │   ├── app/                 # pages + app/api/* Route Handlers
+│   │   ├── server/              # server-only business logic (activities, challenges,
+│   │   │   │                    #   metrics, dashboard, analytics, ...)
+│   │   │   └── chat/            # AI coach: quota, conversation, context, streaming
+│   │   ├── lib/
+│   │   │   ├── supabase/        # @supabase/ssr clients (server, browser, middleware)
+│   │   │   ├── time/            # timezone + effective-date (wake-to-wake) logic
+│   │   │   ├── challenge/       # day number, commitments, streaks (pure, shared)
+│   │   │   └── chat/            # prompt, context builder, limits (pure)
+│   │   ├── hooks/, components/
+│   │   └── middleware.ts        # session refresh + route protection
+│   └── tests/                   # Vitest
+├── migrations/                  # SQL applied manually in the Supabase SQL editor
+├── progressly-api/              # RETIRED FastAPI backend (reference only)
+├── schema.sql, MIGRATION_PLAN.md, PROGRESS.md, PROJECT.md
 ```
 
+### Key rules
+1. **Timezone:** each user's IANA timezone is stored (`user_settings`) and sent as a cookie. "Today" and the effective date are always computed in the user's timezone - never the server clock.
+2. **Effective date** (`loggedactivity.effective_date`) decides which day an activity belongs to; `activity_date` is only the row creation time.
+3. **Challenge day number** comes from one helper (`lib/challenge/day.ts`), capped at `duration_days`. Past the end date the challenge becomes `completed`.
+4. **Metrics:** the server is the only writer of `daily_challenge_metrics`, recalculated from activities whenever one is created, updated or deleted. A day without a row is a miss for streaks.
+5. **Ownership:** a `category_id` must belong to the caller (checked in code and by RLS).
+6. **AI coach:** 30 messages/user/day (enforced by the `consume_chat_message()` SQL function), 1024 max output tokens, last 10 messages as history, no message content in logs.
+
 ---
+
+## 🗃️ Database Models---
 
 ## 🗃️ Database Models
 
@@ -169,43 +179,14 @@ progressly-app/
 
 ---
 
-## 🔗 API Endpoints
+## 🔗 API (Next.js Route Handlers)
 
-### Dashboard
-- `GET /api/dashboard-bootstrap` - All data for dashboard
-
-### Activities
-- `GET /api/activities?target_date=YYYY-MM-DD` - Activities for date
-- `GET /api/activities?days=N` - Last N days of activities
-- `POST /api/activities` - Create activity
-- `PUT /api/activities/{id}` - Update activity
-- `DELETE /api/activities/{id}` - Delete activity
-
-### Categories
-- `GET /api/categories` - User's categories
-- `POST /api/categories` - Create category
-- `PUT /api/categories/{id}` - Update category
-- `DELETE /api/categories/{id}` - Delete category
-
-### Challenges
-- `GET /api/challenges/active` - Active challenge
-- `POST /api/challenges` - Create challenge
-- `PUT /api/challenges/{id}` - Update challenge
-- `POST /api/challenges/{id}/abandon` - Abandon challenge
-- `DELETE /api/challenges/{id}` - Delete challenge
-
-### Targets
-- `GET /api/targets` - User's daily targets
-- `POST /api/targets` - Create/update target
-- `DELETE /api/targets/{id}` - Delete target
-
-### Goals
-- `GET /api/goals` - User's goals
-- `POST /api/goals` - Create goal
-
-### AI
-- `POST /api/chat` - Send message to AI coach
-- `POST /api/ai/daily-insight` - Generate daily insight
+`GET /api/dashboard`, `GET|POST /api/activities`, `GET /api/activities/history`, `PUT|DELETE /api/activities/[id]`,
+`GET|POST /api/categories`, `POST /api/challenges`, `GET /api/challenges/active`, `DELETE /api/challenges/[id]`,
+`GET /api/challenges/[id]/metrics`, `POST /api/challenges/[id]/review`, `GET /api/challenges/[id]/patterns`,
+`GET /api/summary/daily/[date]`, `POST /api/end-day`, `GET|POST|DELETE /api/timer/active`, `POST /api/user/timezone`,
+`POST /api/chat` (streaming), `GET /api/chat/history`.
+Goals, targets, settings, analytics and onboarding use Server Actions. Full old->new mapping: MIGRATION_PLAN.md.
 
 ---
 
@@ -239,21 +220,11 @@ progressly-app/
 
 ## 🔒 Environment Variables
 
-### Frontend (`.env.local`)
+See `progressly/.env.example`.
 ```
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-NEXT_PUBLIC_API_BASE_URL=
-```
-
-### Backend (`.env`)
-```
-DATABASE_URL=
-SUPABASE_URL=
-SUPABASE_ANON_KEY=
-FRONTEND_URL=
-CLEANUP_SECRET_TOKEN=
-ANTHROPIC_API_KEY=
+NEXT_PUBLIC_SUPABASE_URL=        # public
+NEXT_PUBLIC_SUPABASE_ANON_KEY=   # public
+GEMINI_API_KEY=                  # SERVER-ONLY secret
 ```
 
 ---
@@ -317,32 +288,21 @@ ANTHROPIC_API_KEY=
 
 ## 🚀 Deployment
 
-### Frontend (Vercel)
-- Auto-deploys from `main` branch
-- Domain: https://progressly-app.vercel.app/
-
-### Backend (Render)
-- Auto-deploys from `main` branch
-- Uses uvicorn with gunicorn
+- **Vercel** auto-deploys the `progressly/` app (set the three env vars above). Preview deployments work for branches.
+- **Supabase:** apply `migrations/004_enable_rls.sql` then `migrations/005_user_settings_and_chat_usage.sql` (SQL editor, in that order). Add the preview/production domain's `/auth/callback` to Auth -> URL Configuration -> Redirect URLs.
 
 ---
 
 ## 🛠️ Development
 
-### Running Locally
-
-**Frontend:**
 ```bash
 cd progressly
 npm install
+cp .env.example .env.local   # fill in the values
 npm run dev
-```
-
-**Backend:**
-```bash
-cd progressly-api
-pip install -r requirements.txt
-python run.py
+npm test           # vitest
+npm run typecheck
+npm run lint
 ```
 
 ---
@@ -353,7 +313,7 @@ python run.py
 2. **Single Active Challenge:** Only one challenge can be active at a time
 3. **Categories:** "Sleep" category is special - triggers day detection
 4. **Time Format:** API uses 24-hour format (HH:MM:SS)
-5. **Patterns Tab:** Currently shows static insights (to be made dynamic)
+5. **Not rendered yet:** VoiceLogging, PatternInsights and DailyCoachInsight exist but are intentionally unmounted (not functional).
 
 ---
 
