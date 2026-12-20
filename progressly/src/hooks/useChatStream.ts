@@ -2,7 +2,6 @@
 'use client';
 
 import { useState, Dispatch, SetStateAction } from 'react';
-import { useSupabaseClient } from '@/components/AuthProvider';
 import { Message } from '@/lib/types';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -19,7 +18,6 @@ interface UseChatStreamReturn {
 }
 
 export const useChatStream = ({ messages, setMessages }: UseChatStreamProps): UseChatStreamReturn => {
-  const supabase = useSupabaseClient();
   const [isStreaming, setIsStreaming] = useState<boolean>(false);
   const [isAiThinking, setIsAiThinking] = useState<boolean>(false);
   const [error, setError] = useState<Error | null>(null);
@@ -31,16 +29,6 @@ export const useChatStream = ({ messages, setMessages }: UseChatStreamProps): Us
     // Track when thinking started for minimum duration
     const thinkingStartTime = Date.now();
     const MIN_THINKING_DURATION = 800; // milliseconds
-
-    // Get the current user session
-    const { data: { session } } = await supabase.auth.getSession();
-
-    // If there is no session, we cannot proceed.
-    if (!session) {
-      setError(new Error('Not authenticated. Please log in.'));
-      setIsAiThinking(false);
-      return;
-    }
 
     // Step 1: Optimistically add user message and AI placeholder
     const userMessageObj: Message = {
@@ -65,22 +53,23 @@ export const useChatStream = ({ messages, setMessages }: UseChatStreamProps): Us
     let typingTimeout: NodeJS.Timeout | null = null;
 
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/chat`, {
+      // Same-origin; the session cookie authenticates. The server loads the history itself.
+      const response = await fetch('/api/chat', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({ 
-          messages: updatedMessages.filter(m => m.id !== aiPlaceholderId).map(m => ({
-            role: m.role === 'user' ? 'user' : 'model',
-            content: m.content,
-          }))
-        }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: userMessage }),
       });
 
       if (!response.ok) {
-        throw new Error(`API error: ${response.statusText}`);
+        // The server sends a friendly message; never show raw status text.
+        let friendly = 'Something went wrong. Please try again.';
+        try {
+          const data = await response.json();
+          if (data && typeof data.error === 'string') friendly = data.error;
+        } catch {
+          /* keep default */
+        }
+        throw new Error(friendly);
       }
 
       if (!response.body) {
