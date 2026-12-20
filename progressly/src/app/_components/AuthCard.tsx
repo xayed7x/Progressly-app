@@ -101,267 +101,80 @@ export default function AuthCard() {
     }
   };
 
-  const isWelcome = view === "welcome";
-
   return (
-    <motion.div
-      className={`absolute bottom-0 left-0 right-0 rounded-t-[2.5rem] p-8 z-20 transition-all duration-500 ${
-        isWelcome ? "bg-transparent" : "bg-gray-900/95 backdrop-blur-xl border-t border-gray-800 shadow-[0_-10px_40px_rgba(0,0,0,0.3)] min-h-[50vh]"
-      }`}
-      initial={{ y: "100%", opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ type: "spring", damping: 25, stiffness: 200 }}
-    >
-      <AnimatePresence mode="wait">
+    <div className="w-full max-w-sm">
+      <AnimatePresence mode="wait" initial={false}>
         {view === "welcome" && (
-          <motion.div
-            key="welcome"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="space-y-4 flex flex-col items-center mb-12"
-          >
-            <Button
-              onClick={() => setView("signin")}
-              className="w-full h-14 text-lg rounded-full bg-transparent border-2 border-white text-white hover:bg-white/10 transition-all"
-            >
-              Sign In
+          <motion.div key="welcome" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="space-y-3">
+            <Button onClick={() => setView("signup")} size="lg" className="w-full">
+              Create your account
             </Button>
-
-            <Button
-              onClick={() => setView("signup")}
-              className="w-full h-14 text-lg rounded-full bg-accent border-2 border-accent text-black hover:bg-accent/90 transition-all"
-            >
-              Sign Up
+            <Button onClick={() => setView("signin")} size="lg" variant="secondary" className="w-full">
+              I already have an account
             </Button>
           </motion.div>
         )}
 
-        {view === "signin" && (
-          <motion.div
-            key="signin"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            className="space-y-6"
-          >
-            <div className="flex items-center mb-6">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setView("welcome")}
-                className="absolute left-6 top-6 rounded-full hover:bg-gray-800"
-              >
-                <ArrowLeft className="h-6 w-6 text-white" />
+        {view !== "welcome" && (
+          <motion.div key={view} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} className="space-y-5 rounded-3xl bg-surface p-5 shadow-[inset_0_0_0_1px_var(--line)]">
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="icon" onClick={() => setView("welcome")} aria-label="Back" className="-ml-2">
+                <ArrowLeft className="!size-5" />
               </Button>
-              <div className="w-full text-center">
-                <h2 className="text-2xl font-bold text-white">Sign In</h2>
-              </div>
+              <h2 className="text-xl font-extrabold text-ink">{view === "signin" ? "Welcome back" : "Create your account"}</h2>
             </div>
 
-            {/* Google Login - Prominent */}
-            <Button
-              type="button"
-              onClick={handleGoogleLogin}
-              className="w-full h-14 text-lg rounded-xl bg-white text-gray-900 hover:bg-gray-100 transition-all flex items-center justify-center gap-3"
-            >
-              <svg className="h-6 w-6" viewBox="0 0 24 24">
-                <path
-                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                  fill="#4285F4"
-                />
-                <path
-                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                  fill="#34A853"
-                />
-                <path
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                  fill="#FBBC05"
-                />
-                <path
-                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                  fill="#EA4335"
-                />
-              </svg>
+            <Button type="button" onClick={handleGoogleLogin} variant="outline" size="lg" className="w-full">
+              <GoogleMark />
               Continue with Google
             </Button>
 
-            <div className="relative w-full py-4">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-gray-700" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-gray-900 px-2 text-gray-400">Or continue with email</span>
-              </div>
+            <div className="flex items-center gap-3 text-xs text-ink-muted" role="separator">
+              <span className="h-px flex-1 bg-line" />
+              or use email
+              <span className="h-px flex-1 bg-line" />
             </div>
 
-            <form onSubmit={handleEmailLogin} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email" className="text-white font-medium">Email</Label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="hello@example.com"
-                    className="pl-10 h-12 bg-black/50 border-gray-700 text-white placeholder:text-gray-500 focus:border-accent focus:ring-accent rounded-xl"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="password" className="text-white font-medium">Password</Label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
-                  <Input
-                    id="password"
-                    type="password"
-                    placeholder="••••••••"
-                    className="pl-10 h-12 bg-black/50 border-gray-700 text-white placeholder:text-gray-500 focus:border-accent focus:ring-accent rounded-xl"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="flex justify-end">
-                  <Button variant="link" className="text-xs text-gray-400 px-0 h-auto hover:text-accent">
-                    Forgot Password?
-                  </Button>
-                </div>
-              </div>
-
-              <Button
-                type="submit"
-                disabled={isLoading}
-                className="w-full h-14 text-lg rounded-xl bg-accent text-black hover:bg-accent/90 transition-all mt-4"
-              >
-                {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : "Sign In"}
-              </Button>
-            </form>
-          </motion.div>
-        )}
-
-        {view === "signup" && (
-          <motion.div
-            key="signup"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            className="space-y-6"
-          >
-            <div className="flex items-center mb-6">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setView("welcome")}
-                className="absolute left-6 top-6 rounded-full hover:bg-gray-800"
-              >
-                <ArrowLeft className="h-6 w-6 text-white" />
-              </Button>
-              <div className="w-full text-center">
-                <h2 className="text-2xl font-bold text-white">Create Account</h2>
-              </div>
-            </div>
-
-            {/* Google Signup - Prominent */}
-            <Button
-              type="button"
-              onClick={handleGoogleLogin}
-              className="w-full h-14 text-lg rounded-xl bg-white text-gray-900 hover:bg-gray-100 transition-all flex items-center justify-center gap-3"
-            >
-              <svg className="h-6 w-6" viewBox="0 0 24 24">
-                <path
-                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                  fill="#4285F4"
-                />
-                <path
-                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                  fill="#34A853"
-                />
-                <path
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                  fill="#FBBC05"
-                />
-                <path
-                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                  fill="#EA4335"
-                />
-              </svg>
-              Continue with Google
-            </Button>
-
-            <div className="relative w-full py-4">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-gray-700" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-gray-900 px-2 text-gray-400">Or sign up with email</span>
-              </div>
-            </div>
-
-            <form onSubmit={handleSignUp} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="fullname" className="text-white font-medium">Full Name</Label>
-                <div className="relative">
-                  <User className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
-                  <Input
-                    id="fullname"
-                    type="text"
-                    placeholder="John Doe"
-                    className="pl-10 h-12 bg-black/50 border-gray-700 text-white placeholder:text-gray-500 focus:border-accent focus:ring-accent rounded-xl"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="email-signup" className="text-white font-medium">Email</Label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
-                  <Input
-                    id="email-signup"
-                    type="email"
-                    placeholder="hello@example.com"
-                    className="pl-10 h-12 bg-black/50 border-gray-700 text-white placeholder:text-gray-500 focus:border-accent focus:ring-accent rounded-xl"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="password-signup" className="text-white font-medium">Password</Label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
-                  <Input
-                    id="password-signup"
-                    type="password"
-                    placeholder="••••••••"
-                    className="pl-10 h-12 bg-black/50 border-gray-700 text-white placeholder:text-gray-500 focus:border-accent focus:ring-accent rounded-xl"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-
-              <Button
-                type="submit"
-                disabled={isLoading}
-                className="w-full h-14 text-lg rounded-xl bg-accent text-black hover:bg-accent/90 transition-all mt-4"
-              >
-                {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : "Create Account"}
+            <form onSubmit={view === "signin" ? handleEmailLogin : handleSignUp} className="space-y-4">
+              {view === "signup" && (
+                <Field id="fullname" label="Full name" icon={<User />} type="text" placeholder="Your name" autoComplete="name" value={fullName} onChange={setFullName} />
+              )}
+              <Field id={`email-${view}`} label="Email" icon={<Mail />} type="email" placeholder="you@example.com" autoComplete="email" value={email} onChange={setEmail} />
+              <Field id={`password-${view}`} label="Password" icon={<Lock />} type="password" placeholder="At least 6 characters" autoComplete={view === "signin" ? "current-password" : "new-password"} value={password} onChange={setPassword} />
+              <Button type="submit" disabled={isLoading} size="lg" className="w-full">
+                {isLoading ? <Loader2 className="animate-spin" /> : view === "signin" ? "Sign in" : "Create account"}
               </Button>
             </form>
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.div>
+    </div>
+  );
+}
+
+function Field({
+  id, label, icon, value, onChange, ...rest
+}: {
+  id: string; label: string; icon: React.ReactNode; value: string; onChange: (v: string) => void;
+} & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "id">) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="text-sm font-semibold text-ink-muted">{label}</Label>
+      <div className="relative">
+        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted [&_svg]:h-5 [&_svg]:w-5" aria-hidden="true">{icon}</span>
+        <Input id={id} className="pl-11" required value={value} onChange={(e) => onChange(e.target.value)} {...rest} />
+      </div>
+    </div>
+  );
+}
+
+function GoogleMark() {
+  return (
+    <svg className="!size-5" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
+      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+    </svg>
   );
 }

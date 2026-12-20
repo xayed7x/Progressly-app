@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { TypeAnimation } from "react-type-animation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { createChallengeRequest } from "@/hooks/useDashboard";
@@ -20,17 +19,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-
-const onboardingPlaceholders = [
-  "Become a Doctor",
-  1500,
-  "Get admitted into a Medical College",
-  1500,
-  "Get admitted into a Engineering University",
-  1500,
-  "Want to learn English Language",
-  1500,
-];
 
 type Step = 1 | 2 | 3;
 
@@ -231,20 +219,15 @@ export default function OnboardingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center p-6 relative overflow-hidden">
-      {/* Background Elements */}
-      <div className="absolute top-0 left-0 w-full h-full overflow-hidden z-0 pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-accent/20 rounded-full blur-[100px]" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-blue-500/20 rounded-full blur-[100px]" />
-      </div>
-
-      <div className="z-10 w-full max-w-md">
+    <div className="flex min-h-dvh flex-col items-center justify-center px-5 py-8 text-ink">
+      <div className="w-full max-w-md">
         <div className="mb-8 text-center">
-            <h1 className="text-3xl font-bold mb-2">Welcome to Progressly</h1>
-            <div className="flex justify-center gap-2 mb-8">
-                <div className={`h-2 w-12 rounded-full transition-colors ${step >= 1 ? 'bg-accent' : 'bg-gray-700'}`} />
-                <div className={`h-2 w-12 rounded-full transition-colors ${step >= 2 ? 'bg-accent' : 'bg-gray-700'}`} />
-                <div className={`h-2 w-12 rounded-full transition-colors ${step >= 3 ? 'bg-accent' : 'bg-gray-700'}`} />
+            <h1 className="mb-1 text-[28px] font-extrabold leading-tight tracking-tight">Let's set up your sprint</h1>
+            <p className="mb-5 text-sm text-ink-muted">Step {step} of 3</p>
+            <div className="mb-6 flex justify-center gap-2" role="progressbar" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step} aria-label="Setup progress">
+                <div className={`h-1.5 w-12 rounded-full transition-colors ${step >= 1 ? 'bg-accent' : 'bg-white/10'}`} />
+                <div className={`h-1.5 w-12 rounded-full transition-colors ${step >= 2 ? 'bg-accent' : 'bg-white/10'}`} />
+                <div className={`h-1.5 w-12 rounded-full transition-colors ${step >= 3 ? 'bg-accent' : 'bg-white/10'}`} />
             </div>
         </div>
 
@@ -255,50 +238,37 @@ export default function OnboardingPage() {
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
-              className="bg-gray-900/50 backdrop-blur-xl border border-gray-800 p-8 rounded-3xl"
+              className="rounded-3xl bg-surface p-6 shadow-[inset_0_0_0_1px_var(--line)]"
             >
               <div className="mb-6 text-center">
-                <div className="w-16 h-16 bg-accent/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <Target className="w-8 h-8 text-accent" />
+                <div className="w-14 h-14 bg-raised rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <Target className="w-7 h-7 text-accent" />
                 </div>
-                <h2 className="text-2xl font-bold mb-2">The Big Dream</h2>
-                <p className="text-gray-400">What is the one major goal you want to achieve?</p>
+                <h2 className="text-2xl font-extrabold mb-2">What are you studying for?</h2>
+                <p className="text-ink-muted">Your one big goal. The coach keeps it in mind.</p>
               </div>
 
               <form onSubmit={handleStep1Submit} className="space-y-6">
                 <div className="space-y-2">
-                  <Label htmlFor="goal" className="text-gray-300">My Main Goal</Label>
-                  <div className="relative">
-                    <Input
-                        id="goal"
-                        value={goal}
-                        onChange={(e) => setGoal(e.target.value)}
-                        className="bg-black/50 border-gray-700 text-white h-14 text-lg focus:border-accent focus:ring-accent placeholder:text-transparent"
-                        autoFocus
-                    />
-                    {!goal && (
-                        <div className="absolute top-0 left-0 w-full h-full flex items-center px-3 pointer-events-none">
-                            <TypeAnimation
-                                sequence={onboardingPlaceholders}
-                                wrapper="span"
-                                speed={50}
-                                repeat={Infinity}
-                                className="text-gray-500 text-lg"
-                                cursor={true}
-                            />
-                        </div>
-                    )}
-                  </div>
+                  <Label htmlFor="goal" className="text-ink-muted">My main goal</Label>
+                  <Input
+                    id="goal"
+                    value={goal}
+                    onChange={(e) => setGoal(e.target.value)}
+                    placeholder="e.g. Get into a medical college"
+                    className="h-14 text-lg"
+                    autoFocus
+                  />
                 </div>
 
                 <Button
                   type="submit"
                   disabled={isLoading || !goal.trim()}
-                  className="w-full h-14 text-lg bg-accent text-black hover:bg-accent/90 rounded-xl font-bold"
+                  size="lg" className="w-full"
                 >
                   {isLoading ? <Loader2 className="animate-spin" /> : (
                     <span className="flex items-center gap-2">
-                        Next Step <ArrowRight className="w-5 h-5" />
+                        Continue <ArrowRight className="w-5 h-5" />
                     </span>
                   )}
                 </Button>
@@ -312,14 +282,14 @@ export default function OnboardingPage() {
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
-              className="bg-gray-900/50 backdrop-blur-xl border border-gray-800 p-8 rounded-3xl"
+              className="rounded-3xl bg-surface p-6 shadow-[inset_0_0_0_1px_var(--line)]"
             >
               <div className="mb-6 text-center">
-                <div className="w-16 h-16 bg-blue-500/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <Clock className="w-8 h-8 text-blue-500" />
+                <div className="w-14 h-14 bg-raised rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <Clock className="w-7 h-7 text-accent" />
                 </div>
-                <h2 className="text-2xl font-bold mb-2">Daily Targets</h2>
-                <p className="text-gray-400">How many hours per day will you dedicate?</p>
+                <h2 className="text-2xl font-extrabold mb-2">Daily targets</h2>
+                <p className="text-ink-muted">How long will you spend on each subject per day? Leave the rest at 0.</p>
               </div>
 
               <div className="space-y-3 mb-8">
@@ -329,7 +299,7 @@ export default function OnboardingPage() {
                   return (
                     <div
                       key={cat.name}
-                      className="bg-black/30 p-5 rounded-xl border border-gray-800"
+                      className="bg-raised/60 p-4 rounded-2xl"
                     >
                       {/* First row: Category name */}
                       <div className="flex items-center justify-between mb-3">
@@ -352,10 +322,10 @@ export default function OnboardingPage() {
                             max="24"
                             value={targetData.hours}
                             onChange={(e) => updateTargetHours(cat.name, e.target.value)}
-                            className="flex-1 bg-black/50 border-gray-700 text-center h-12 text-lg [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            className="flex-1 text-center text-lg [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             placeholder="0"
                           />
-                          <span className="text-sm text-gray-400">hrs</span>
+                          <span className="text-sm text-ink-muted">hrs</span>
                         </div>
                         
                         {/* Minutes box */}
@@ -366,10 +336,10 @@ export default function OnboardingPage() {
                             max="59"
                             value={targetData.minutes}
                             onChange={(e) => updateTargetMinutes(cat.name, e.target.value)}
-                            className="flex-1 bg-black/50 border-gray-700 text-center h-12 text-lg [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            className="flex-1 text-center text-lg [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             placeholder="0"
                           />
-                          <span className="text-sm text-gray-400">min</span>
+                          <span className="text-sm text-ink-muted">min</span>
                         </div>
                       </div>
                     </div>
@@ -381,11 +351,11 @@ export default function OnboardingPage() {
                 <Button
                   onClick={handleStep2Submit}
                   disabled={isLoading}
-                  className="w-full h-14 text-lg bg-accent text-black hover:bg-accent/90 rounded-xl font-bold"
+                  size="lg" className="w-full"
                 >
                   {!isLoading ? (
                     <span className="flex items-center gap-2">
-                      Next Step <ArrowRight className="w-5 h-5" />
+                      Continue <ArrowRight className="w-5 h-5" />
                     </span>
                   ) : (
                     <span className="flex items-center gap-2">
@@ -398,15 +368,15 @@ export default function OnboardingPage() {
                 {/* Progress bar */}
                 {isLoading && (
                   <div className="mt-4 space-y-2">
-                    <div className="w-full bg-gray-800 rounded-full h-2 overflow-hidden">
+                    <div className="w-full bg-raised rounded-full h-2 overflow-hidden">
                       <motion.div
-                        className="h-full bg-gradient-to-r from-accent to-blue-500"
+                        className="h-full bg-accent"
                         initial={{ width: "0%" }}
                         animate={{ width: `${loadingProgress}%` }}
                         transition={{ duration: 0.3 }}
                       />
                     </div>
-                    <p className="text-center text-sm text-gray-400">
+                    <p className="text-center text-sm text-ink-muted">
                       {Math.round(loadingProgress)}% complete
                     </p>
                   </div>
@@ -421,40 +391,39 @@ export default function OnboardingPage() {
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
-              className="bg-gray-900/50 backdrop-blur-xl border border-gray-800 p-8 rounded-3xl"
+              className="rounded-3xl bg-surface p-6 shadow-[inset_0_0_0_1px_var(--line)]"
             >
               <div className="mb-6 text-center">
-                <div className="w-16 h-16 bg-purple-500/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <Sparkles className="w-8 h-8 text-purple-500" />
+                <div className="w-14 h-14 bg-raised rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <Sparkles className="w-7 h-7 text-accent" />
                 </div>
-                <h2 className="text-2xl font-bold mb-2">Create a Challenge</h2>
-                <p className="text-gray-400">Start a 100-day consistency challenge to transform your habits</p>
-                <p className="text-sm text-gray-500 mt-2">(Optional - You can skip this)</p>
+                <h2 className="text-2xl font-extrabold mb-2">Start your 100-day sprint</h2>
+                <p className="text-ink-muted">Pick the habits to hit every day. You can also skip this and start later from Home.</p>
               </div>
 
               {/* Challenge Setup Form */}
               <div className="space-y-4 mb-6">
                 <div className="space-y-2">
-                  <Label htmlFor="challengeName" className="text-gray-300">Challenge Name</Label>
+                  <Label htmlFor="challengeName" className="text-ink/80">Challenge Name</Label>
                   <Input
                     id="challengeName"
-                    placeholder="e.g., 100 Days of Deep Work"
+                    placeholder="e.g. HSC 2027 sprint"
                     value={challengeName}
                     onChange={(e) => setChallengeName(e.target.value)}
-                    className="bg-black/50 border-gray-700 text-white h-12"
+                    
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-gray-300">Duration</Label>
+                  <Label className="text-ink/80">Duration</Label>
                   <Select 
                     value={challengeDuration.toString()} 
                     onValueChange={(v) => setChallengeDuration(parseInt(v))}
                   >
-                    <SelectTrigger className="bg-black/50 border-gray-700 text-white h-12">
+                    <SelectTrigger >
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="bg-gray-900 border-gray-800 z-[200]">
+                    <SelectContent className="z-[200]">
                       <SelectItem value="30">30 Days - Starter</SelectItem>
                       <SelectItem value="66">66 Days - Habit Formation</SelectItem>
                       <SelectItem value="100">100 Days - Full Transformation</SelectItem>
@@ -464,34 +433,34 @@ export default function OnboardingPage() {
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <Label className="text-gray-300">Commitments</Label>
+                    <Label className="text-ink/80">Commitments</Label>
                     <Button 
                       variant="ghost" 
                       size="sm"
                       onClick={() => setShowAddCommitment(true)}
-                      className="text-accent hover:text-accent/80 h-8"
+                      className="text-accent"
                     >
                       <Plus className="w-4 h-4 mr-1" /> Add
                     </Button>
                   </div>
                   
                   {commitments.length === 0 ? (
-                    <p className="text-sm text-gray-500 text-center py-4 border border-dashed border-gray-800 rounded-lg">
-                      Add at least one commitment
+                    <p className="text-sm text-ink-muted text-center py-4 rounded-2xl bg-raised/40">
+                      Add one daily habit to track, like 3 hours of Study
                     </p>
                   ) : (
                     <div className="space-y-2">
                       {commitments.map((c) => (
-                        <div key={c.id} className="flex items-center justify-between p-3 bg-black/30 rounded-lg border border-gray-800">
+                        <div key={c.id} className="flex items-center justify-between p-3 bg-raised/60 rounded-2xl">
                           <div>
                             <p className="text-white font-medium">{c.habit}</p>
-                            <p className="text-xs text-gray-500">{c.category}</p>
+                            <p className="text-xs text-ink-muted">{c.category}</p>
                           </div>
                           <Button
                             variant="ghost"
                             size="icon"
                             onClick={() => handleRemoveCommitment(c.id)}
-                            className="text-gray-500 hover:text-red-500 h-8 w-8"
+                            className="text-ink-muted hover:text-warning"
                           >
                             <X className="w-4 h-4" />
                           </Button>
@@ -503,26 +472,26 @@ export default function OnboardingPage() {
 
                 {/* Add Commitment Form */}
                 {showAddCommitment && (
-                  <div className="border border-gray-800 rounded-lg p-4 space-y-3 bg-black/30">
+                  <div className="rounded-2xl p-4 space-y-3 bg-raised/60">
                     <div className="space-y-2">
-                      <Label className="text-gray-400 text-sm">Habit Name</Label>
+                      <Label className="text-ink-muted text-sm">Habit Name</Label>
                       <Input
-                        placeholder="e.g., Study, Exercise"
+                        placeholder="e.g. Physics revision"
                         value={newCommitment.habit}
                         onChange={(e) => setNewCommitment({...newCommitment, habit: e.target.value})}
-                        className="bg-black/50 border-gray-700 h-10"
+                        className=""
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label className="text-gray-400 text-sm">Category</Label>
+                      <Label className="text-ink-muted text-sm">Category</Label>
                       <Select
                         value={newCommitment.category}
                         onValueChange={(v) => setNewCommitment({...newCommitment, category: v})}
                       >
-                        <SelectTrigger className="bg-black/50 border-gray-700 h-10">
+                        <SelectTrigger className="">
                           <SelectValue placeholder="Select category" />
                         </SelectTrigger>
-                        <SelectContent className="bg-gray-900 border-gray-800 z-[200]">
+                        <SelectContent className="z-[200]">
                           {categories.map(cat => (
                             <SelectItem key={cat.id || cat.name} value={cat.name}>
                               {cat.name}
@@ -533,17 +502,14 @@ export default function OnboardingPage() {
                     </div>
                     <div className="flex gap-2">
                       <Button 
-                        variant="outline" 
-                        size="sm"
-                        onClick={() => setShowAddCommitment(false)}
-                        className="border-gray-700 text-gray-400"
+                        variant="secondary" size="sm" onClick={() => setShowAddCommitment(false)}
                       >
                         Cancel
                       </Button>
                       <Button 
                         size="sm"
                         onClick={handleAddCommitment}
-                        className="bg-accent text-black hover:bg-accent/90"
+                        
                       >
                         Add
                       </Button>
@@ -557,7 +523,7 @@ export default function OnboardingPage() {
                 <Button
                   onClick={handleCreateChallenge}
                   disabled={isCreatingChallenge || !challengeName.trim() || commitments.length === 0}
-                  className="w-full h-12 bg-accent text-black hover:bg-accent/90 rounded-xl font-bold"
+                  size="lg" className="w-full"
                 >
                   {isCreatingChallenge ? (
                     <Loader2 className="w-5 h-5 animate-spin" />
@@ -571,7 +537,7 @@ export default function OnboardingPage() {
                 <Button
                   variant="ghost"
                   onClick={handleSkipChallenge}
-                  className="w-full h-10 text-gray-500 hover:text-white"
+                  className="w-full text-ink-muted hover:text-ink"
                 >
                   Skip for now
                 </Button>
