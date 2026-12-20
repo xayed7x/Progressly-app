@@ -2,89 +2,51 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, MessageCircle, Settings, BarChart3 } from "lucide-react";
-import { useUser } from "@/components/AuthProvider";
-import Image from "next/image";
+import { Home, Sparkles, Settings, BarChart3 } from "lucide-react";
+import { motion } from "framer-motion";
 
 const navLinks = [
-  {
-    href: "/dashboard",
-    label: "Home",
-    icon: Home,
-  },
-  {
-    href: "/analytics",
-    label: "Analytics",
-    icon: BarChart3,
-  },
-  {
-    href: "/chat",
-    label: "Chat",
-    icon: MessageCircle,
-  },
-  {
-    href: "/settings",
-    label: "Settings",
-    icon: Settings,
-  },
+  { href: "/dashboard", label: "Home", icon: Home },
+  { href: "/analytics", label: "Analytics", icon: BarChart3 },
+  { href: "/chat", label: "Coach", icon: Sparkles },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 export default function BottomNav() {
   const pathname = usePathname();
-  const user = useUser();
-  
-  // Get user's profile picture from Google/Gmail account
-  const profilePicture = user?.user_metadata?.avatar_url || 
-                        user?.user_metadata?.picture;
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-black/90 backdrop-blur-xl border-t border-gray-800/50 md:hidden z-50 safe-area-pb">
-      <div className="flex justify-around items-center h-16 max-w-md mx-auto px-4">
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-50 bg-surface/95 pb-safe shadow-[0_-1px_0_var(--line)] md:hidden"
+    >
+      <ul className="mx-auto flex h-16 max-w-md items-stretch justify-around px-2">
         {navLinks.map((link) => {
-          const isActive = pathname.startsWith(link.href);
-          const isSettingsLink = link.href === "/settings";
-          
+          const isActive = pathname === link.href || pathname.startsWith(link.href + "/");
           return (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={`flex flex-col items-center justify-center gap-1 py-2 px-4 rounded-xl transition-all duration-200 ${
-                isActive 
-                  ? "bg-accent/10" 
-                  : "hover:bg-gray-800/50"
-              }`}
-            >
-              {isSettingsLink && profilePicture ? (
-                <div className={`relative h-6 w-6 rounded-full overflow-hidden ring-2 transition-all ${
-                  isActive ? "ring-accent" : "ring-gray-600"
-                }`}>
-                  <Image
-                    src={profilePicture}
-                    alt="Profile"
-                    fill
-                    className="object-cover"
-                    unoptimized
-                  />
-                </div>
-              ) : (
-                <link.icon
-                  className={`h-6 w-6 transition-colors ${
-                    isActive ? "text-accent" : "text-gray-400"
-                  }`}
-                />
-              )}
-              <span
-                className={`text-[10px] font-medium transition-colors ${
-                  isActive ? "text-accent" : "text-gray-400"
-                }`}
+            <li key={link.href} className="flex-1">
+              <Link
+                href={link.href}
+                aria-current={isActive ? "page" : undefined}
+                className="relative flex h-full min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-colors"
               >
-                {link.label}
-              </span>
-            </Link>
+                {isActive && (
+                  <motion.span
+                    layoutId="bottom-nav-pill"
+                    className="absolute inset-x-3 top-1.5 h-8 rounded-full bg-accent/15"
+                    transition={{ type: "spring", stiffness: 500, damping: 40 }}
+                  />
+                )}
+                <link.icon
+                  className={`relative h-5 w-5 ${isActive ? "text-accent" : "text-ink-muted"}`}
+                  strokeWidth={isActive ? 2.4 : 1.9}
+                />
+                <span className={`relative ${isActive ? "text-ink" : "text-ink-muted"}`}>{link.label}</span>
+              </Link>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </nav>
   );
 }
-

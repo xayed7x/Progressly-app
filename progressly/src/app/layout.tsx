@@ -1,7 +1,7 @@
 'use client';
 
 import type { Metadata } from "next";
-import { inter, instrumentSerif } from "./fonts";
+import { manrope, anekBangla } from "./fonts";
 import "./globals.css";
 import Providers from "./Providers";
 import { useEffect } from 'react';
@@ -29,10 +29,12 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`dark ${inter.variable} ${instrumentSerif.variable}`}
+      className={`dark ${manrope.variable} ${anekBangla.variable}`}
       suppressHydrationWarning
     >
       <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+        <meta name="theme-color" content="#0E0F13" />
         {/* Primary Meta Tags */}
         <title>Progressly - Track Your 24 Hours & Achieve Your Goals</title>
         <meta name="title" content="Progressly - Track Your 24 Hours & Achieve Your Goals" />
@@ -97,7 +99,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="flex flex-col h-screen">
+      <body className="min-h-dvh bg-canvas font-sans text-ink">
         <AuthProvider>
           <Providers>{children}</Providers>
         </AuthProvider>

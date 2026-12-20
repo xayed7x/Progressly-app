@@ -18,32 +18,53 @@ const config = {
       },
     },
     extend: {
-      // ===== NEW DESIGN SYSTEM =====
+      // ===== DESIGN TOKENS: "a calm study desk at night" =====
+      // One source of truth: the RGB channels live in globals.css (:root).
       colors: {
-        // Original colors (kept as requested)
-        primary: "#0D0D0D", // Deep Charcoal Black
-        secondary: "#F5F5F5", // Soft Warm White
-        accent1: "#FFD700", // Subtle Gold
-        accent2: "#00BFA6", // Teal Green
-        error: "#FF4D4D", // Gentle Coral Red
-        textDark: "#1C1C1C", // Primary text on light bg
-        textLight: "#9A9A9A", // Secondary text on dark bg
-        accent: "#FFD700",
-        "accent-foreground": "#0D0D0D",
+        canvas: "rgb(var(--canvas) / <alpha-value>)", // page background
+        surface: "rgb(var(--surface) / <alpha-value>)", // cards
+        raised: "rgb(var(--raised) / <alpha-value>)", // sheets, inputs, selected
+        line: "var(--line)", // hairline, rgba(255,255,255,.06)
+        ink: "rgb(var(--ink) / <alpha-value>)", // text
+        "ink-muted": "rgb(var(--ink-muted) / <alpha-value>)", // secondary text
+        accent: {
+          DEFAULT: "rgb(var(--accent) / <alpha-value>)", // warm amber, the brand
+          foreground: "rgb(var(--canvas) / <alpha-value>)",
+        },
+        success: "rgb(var(--success) / <alpha-value>)",
+        warning: "rgb(var(--warning) / <alpha-value>)",
+
+        // shadcn-style names used by older components, mapped onto the tokens.
+        background: "rgb(var(--canvas) / <alpha-value>)",
+        foreground: "rgb(var(--ink) / <alpha-value>)",
+        card: { DEFAULT: "rgb(var(--surface) / <alpha-value>)", foreground: "rgb(var(--ink) / <alpha-value>)" },
+        popover: { DEFAULT: "rgb(var(--raised) / <alpha-value>)", foreground: "rgb(var(--ink) / <alpha-value>)" },
+        muted: { DEFAULT: "rgb(var(--raised) / <alpha-value>)", foreground: "rgb(var(--ink-muted) / <alpha-value>)" },
+        border: "var(--line)",
+        input: "rgb(var(--raised) / <alpha-value>)",
+        ring: "rgb(var(--accent) / <alpha-value>)",
+        destructive: { DEFAULT: "rgb(var(--warning) / <alpha-value>)", foreground: "rgb(var(--canvas) / <alpha-value>)" },
+        primary: { DEFAULT: "rgb(var(--accent) / <alpha-value>)", foreground: "rgb(var(--canvas) / <alpha-value>)" },
+        secondary: { DEFAULT: "rgb(var(--raised) / <alpha-value>)", foreground: "rgb(var(--ink) / <alpha-value>)" },
+
+        // Legacy names (kept so untouched components still render on-palette).
+        accent1: "rgb(var(--accent) / <alpha-value>)",
+        accent2: "rgb(var(--success) / <alpha-value>)",
+        error: "rgb(var(--warning) / <alpha-value>)",
+        textDark: "rgb(var(--canvas) / <alpha-value>)",
+        textLight: "rgb(var(--ink-muted) / <alpha-value>)",
       },
-      // Typography Scale
       fontSize: {
         caption: ["12px", { lineHeight: "1.4", fontWeight: "400" }],
         "body-sm": ["14px", { lineHeight: "1.5", fontWeight: "400" }],
         body: ["16px", { lineHeight: "1.5", fontWeight: "400" }],
         "body-lg": ["18px", { lineHeight: "1.5", fontWeight: "400" }],
         h3: ["20px", { lineHeight: "1.4", fontWeight: "600" }],
-        h2: ["24px", { lineHeight: "1.3", fontWeight: "600" }],
-        h1: ["32px", { lineHeight: "1.3", fontWeight: "600" }],
-        display: ["40px", { lineHeight: "1.2", fontWeight: "700" }],
-        hero: ["56px", { lineHeight: "1.2", fontWeight: "700" }],
+        h2: ["24px", { lineHeight: "1.3", fontWeight: "700" }],
+        h1: ["32px", { lineHeight: "1.2", fontWeight: "700" }],
+        display: ["40px", { lineHeight: "1.1", fontWeight: "800" }],
+        hero: ["56px", { lineHeight: "1.05", fontWeight: "800" }],
       },
-      // Spacing Scale
       spacing: {
         xs: "4px",
         sm: "8px",
@@ -53,19 +74,15 @@ const config = {
         "2xl": "48px",
         "3xl": "64px",
       },
-      // Shadow System
+      // Soft layered depth instead of hard borders; no glows.
       boxShadow: {
-        xs: "0 1px 2px rgba(0,0,0,0.05)",
-        sm: "0 2px 4px rgba(0,0,0,0.1)",
-        md: "0 4px 12px rgba(0,0,0,0.15)",
-        lg: "0 8px 20px rgba(0,0,0,0.2)",
-        xl: "0 12px 32px rgba(0,0,0,0.25)",
-        // Colored Shadows (Premium Glow)
-        "glow-primary": "0 4px 12px rgba(168,230,207,0.3)",
-        "glow-secondary": "0 4px 12px rgba(139,122,184,0.3)",
-        "glow-accent": "0 4px 12px rgba(255,217,61,0.3)",
+        xs: "0 1px 2px rgba(0,0,0,0.25)",
+        sm: "0 2px 6px rgba(0,0,0,0.28)",
+        md: "0 6px 18px rgba(0,0,0,0.32)",
+        lg: "0 12px 32px rgba(0,0,0,0.38)",
+        xl: "0 20px 48px rgba(0,0,0,0.45)",
+        sheet: "0 -12px 40px rgba(0,0,0,0.5)",
       },
-      // Border Radius
       borderRadius: {
         sm: "8px",
         md: "12px",
@@ -73,19 +90,10 @@ const config = {
         xl: "20px",
         "2xl": "24px",
       },
-      // Background Gradients (via backgroundImage)
-      backgroundImage: {
-        "gradient-mint": "linear-gradient(135deg, #A8E6CF 0%, #DCFCE7 100%)",
-        "gradient-purple": "linear-gradient(135deg, #8B7AB8 0%, #C4B5E8 100%)",
-        "gradient-warm": "linear-gradient(135deg, #FFD93D 0%, #FFA500 100%)",
-        "gradient-cool": "linear-gradient(135deg, #4ECDC4 0%, #44A08D 100%)",
-        "gradient-pink": "linear-gradient(135deg, #FFB3D9 0%, #FFC8DD 100%)",
-        "gradient-blue": "linear-gradient(135deg, #60A5FA 0%, #3B82F6 100%)",
-        "gradient-red": "linear-gradient(135deg, #FF6B6B 0%, #FF8E8E 100%)",
-      },
       fontFamily: {
-        sans: ["var(--font-sans)"],
-        serif: ["var(--font-serif)"],
+        sans: ["var(--font-sans)", "var(--font-bangla)", "system-ui", "sans-serif"],
+        serif: ["var(--font-sans)", "var(--font-bangla)", "system-ui", "sans-serif"],
+        bangla: ["var(--font-bangla)", "var(--font-sans)", "sans-serif"],
       },
       keyframes: {
         "accordion-down": {
@@ -103,6 +111,17 @@ const config = {
           from: { opacity: "0", transform: "translateY(20px)" },
           to: { opacity: "1", transform: "translateY(0)" },
         },
+        shimmer: {
+          "100%": { transform: "translateX(100%)" },
+        },
+        sheetUp: {
+          from: { transform: "translateY(100%)" },
+          to: { transform: "translateY(0)" },
+        },
+        sheetDown: {
+          from: { transform: "translateY(0)" },
+          to: { transform: "translateY(100%)" },
+        },
         ringFill: {
           from: { strokeDashoffset: "100" },
           to: { strokeDashoffset: "0" },
@@ -113,6 +132,9 @@ const config = {
         "accordion-up": "accordion-up 0.2s ease-out",
         pulse: "pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
         "fade-in-up": "fadeInUp 0.4s ease-out",
+        shimmer: "shimmer 1.6s ease-in-out infinite",
+        "sheet-up": "sheetUp 0.32s cubic-bezier(0.22, 1, 0.36, 1)",
+        "sheet-down": "sheetDown 0.22s ease-in",
         "ring-fill": "ringFill 1s ease-out forwards",
       },
     },
