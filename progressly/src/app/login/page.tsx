@@ -7,7 +7,7 @@ import { ThemeSupa } from '@supabase/auth-ui-shared';
 import { getSupabaseBrowserClient } from '@/lib/supabase-client';
 import { useRouter } from 'next/navigation';
 // CORRECTED IMPORT: We are now importing from the 'react' helpers package
-import { useUser } from '@supabase/auth-helpers-react';
+import { useUser } from '@/components/AuthProvider';
 
 export default function LoginPage() {
   const supabase = getSupabaseBrowserClient();

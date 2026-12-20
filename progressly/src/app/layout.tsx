@@ -4,19 +4,14 @@ import type { Metadata } from "next";
 import { inter, instrumentSerif } from "./fonts";
 import "./globals.css";
 import Providers from "./Providers";
-import { useState, useEffect } from 'react';
-import { SessionContextProvider } from '@supabase/auth-helpers-react';
-import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
-import type { Database } from '@/lib/types_db';
-import { SupabaseClient } from '@supabase/supabase-js'; // Import SupabaseClient
+import { useEffect } from 'react';
+import { AuthProvider } from '@/components/AuthProvider';
 
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [supabaseClient] = useState(() => createClientComponentClient<Database>());
-
   useEffect(() => {
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
@@ -103,9 +98,9 @@ export default function RootLayout({
         />
       </head>
       <body className="flex flex-col h-screen">
-        <SessionContextProvider supabaseClient={supabaseClient as unknown as SupabaseClient<any, 'public'>}>
+        <AuthProvider>
           <Providers>{children}</Providers>
-        </SessionContextProvider>
+        </AuthProvider>
       </body>
     </html>
   );

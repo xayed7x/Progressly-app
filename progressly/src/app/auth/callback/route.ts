@@ -1,56 +1,30 @@
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
-import { cookies } from 'next/headers';
-import { NextRequest, NextResponse } from 'next/server';
-import type { Database } from '@/lib/types_db';
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000";
-
-async function checkOnboardingStatus(token: string): Promise<boolean> {
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/user/onboarding-status`, {
-      headers: {
-        'Authorization': `Bearer ${token}`,
-      },
-      cache: 'no-store',
-    });
-    
-    if (!response.ok) {
-      return false;
-    }
-    
-    const data = await response.json();
-    return data.has_completed_onboarding || false;
-  } catch (error) {
-    console.error('Error checking onboarding status:', error);
-    return false;
-  }
-}
+import { NextResponse, type NextRequest } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
 
 export async function GET(request: NextRequest) {
-  const requestUrl = new URL(request.url);
-  const code = requestUrl.searchParams.get('code');
+  const { searchParams, origin } = new URL(request.url);
+  const code = searchParams.get('code');
 
   if (code) {
-    const supabase = createRouteHandlerClient<Database>({ cookies });
+    const supabase = await createClient();
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-    
+
     if (error) {
-      console.error('Error exchanging code for session:', error);
-      return NextResponse.redirect(requestUrl.origin + '/?error=auth_failed');
+      console.error('[auth] code exchange failed', { code: error.code ?? 'unknown' });
+      return NextResponse.redirect(`${origin}/?error=auth_failed`);
     }
 
     if (data.session) {
-      // Check onboarding status
-      const hasCompletedOnboarding = await checkOnboardingStatus(data.session.access_token);
-      
-      if (hasCompletedOnboarding) {
-        return NextResponse.redirect(requestUrl.origin + '/dashboard');
-      } else {
-        return NextResponse.redirect(requestUrl.origin + '/onboarding');
-      }
+      // Onboarding is complete once the user has saved at least one goal.
+      // RLS limits this read to the user's own rows.
+      const { data: goals } = await supabase
+        .from('goal')
+        .select('id')
+        .eq('user_id', data.session.user.id)
+        .limit(1);
+      return NextResponse.redirect(`${origin}${goals && goals.length > 0 ? '/dashboard' : '/onboarding'}`);
     }
   }
 
-  // If no code or session, redirect to home
-  return NextResponse.redirect(requestUrl.origin + '/');
+  return NextResponse.redirect(`${origin}/`);
 }

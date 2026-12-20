@@ -5,39 +5,46 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
+import useSWR from 'swr';
+import { parseISO } from 'date-fns';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Typography } from '@/components/ui/typography';
 import type { DailyChallengeMetrics } from '@/lib/types';
-import * as metricsService from '@/lib/services/metricsService';
+import { fetcher } from '@/lib/fetcher';
+import { dateRange, weekdayIndex } from '@/lib/time';
 
 interface HeatmapCalendarProps {
   challengeId: string;
   startDate: string;
   endDate: string;
   currentDay: number;
+  /** The user's today (YYYY-MM-DD, their timezone). Days after it are "future". */
+  today: string;
 }
 
-export function HeatmapCalendar({ challengeId, startDate, endDate, currentDay }: HeatmapCalendarProps) {
-  const [metrics, setMetrics] = useState<Record<string, DailyChallengeMetrics>>({});
-  const [isLoading, setIsLoading] = useState(true);
+interface Cell {
+  date: Date;
+  dateStr: string;
+  metric: DailyChallengeMetrics | null;
+  isFuture: boolean;
+}
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const data = await metricsService.getAllMetrics(challengeId);
-        const metricsMap: Record<string, DailyChallengeMetrics> = {};
-        data.forEach(m => {
-          metricsMap[m.date] = m;
-        });
-        setMetrics(metricsMap);
-      } catch (error) {
-        console.error('Error loading heatmap data:', error);
-      } finally {
-        setIsLoading(false);
-      }
-    })();
-  }, [challengeId]);
+const BLANK: Cell = { date: new Date(0), dateStr: '', metric: null, isFuture: true };
+
+export function HeatmapCalendar({ challengeId, startDate, endDate, today }: HeatmapCalendarProps) {
+  const { data, isLoading } = useSWR<DailyChallengeMetrics[]>(
+    `/api/challenges/${challengeId}/metrics`,
+    fetcher
+  );
+
+  const metrics = useMemo(() => {
+    const map: Record<string, DailyChallengeMetrics> = {};
+    (data ?? []).forEach((m) => {
+      map[m.date] = m;
+    });
+    return map;
+  }, [data]);
 
   const getColorClass = (completionPct: number | null | undefined): string => {
     if (completionPct === null || completionPct === undefined) return 'bg-muted';
@@ -49,52 +56,32 @@ export function HeatmapCalendar({ challengeId, startDate, endDate, currentDay }:
     return 'bg-green-600 dark:bg-green-500';
   };
 
+  // Calendar maths on YYYY-MM-DD strings: no UTC/local date drift.
   const weeks = useMemo(() => {
-    const result: { date: Date; dateStr: string; metric: DailyChallengeMetrics | null; isFuture: boolean }[][] = [];
-    let currentWeek: typeof result[0] = [];
-    
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    
-    // Pad start to align with week start (Sunday)
-    const firstDayOfWeek = start.getDay();
-    for (let i = 0; i < firstDayOfWeek; i++) {
-      currentWeek.push({ date: new Date(0), dateStr: '', metric: null, isFuture: true });
-    }
-    
-    const current = new Date(start);
-    while (current <= end) {
-      const dateStr = current.toISOString().split('T')[0];
-      const isFuture = current > today;
-      
-      currentWeek.push({
-        date: new Date(current),
+    const result: Cell[][] = [];
+    let week: Cell[] = [];
+
+    // Pad the first week so columns line up with Sunday-first labels.
+    for (let i = 0; i < weekdayIndex(startDate); i++) week.push(BLANK);
+
+    for (const dateStr of dateRange(startDate, endDate)) {
+      week.push({
+        date: parseISO(dateStr),
         dateStr,
-        metric: metrics[dateStr] || null,
-        isFuture
+        metric: metrics[dateStr] ?? null,
+        isFuture: dateStr > today,
       });
-      
-      if (current.getDay() === 6) {
-        result.push(currentWeek);
-        currentWeek = [];
+      if (weekdayIndex(dateStr) === 6) {
+        result.push(week);
+        week = [];
       }
-      
-      current.setDate(current.getDate() + 1);
     }
-    
-    // Add remaining days
-    if (currentWeek.length > 0) {
-      // Pad end
-      while (currentWeek.length < 7) {
-        currentWeek.push({ date: new Date(0), dateStr: '', metric: null, isFuture: true });
-      }
-      result.push(currentWeek);
+    if (week.length > 0) {
+      while (week.length < 7) week.push(BLANK);
+      result.push(week);
     }
-    
     return result;
-  }, [startDate, endDate, metrics]);
+  }, [startDate, endDate, metrics, today]);
 
   if (isLoading) {
     return <div className="animate-pulse h-24 bg-muted rounded" />;

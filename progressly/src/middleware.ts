@@ -1,85 +1,46 @@
-import { createMiddlewareClient } from '@supabase/auth-helpers-nextjs'
-import { NextResponse } from 'next/server'
-import type { NextRequest } from 'next/server'
+import { NextResponse, type NextRequest } from 'next/server';
+import { updateSession } from '@/lib/supabase/middleware';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://127.0.0.1:8000';
+/** Pages that require a signed-in user. */
+const PROTECTED_PREFIXES = ['/dashboard', '/analytics', '/settings', '/chat', '/onboarding'];
 
-async function checkOnboardingStatus(token: string): Promise<boolean> {
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/user/onboarding-status`, {
-      headers: {
-        'Authorization': `Bearer ${token}`,
-      },
-    });
-    
-    if (!response.ok) {
-      return false;
-    }
-    
-    const data = await response.json();
-    return data.has_completed_onboarding || false;
-  } catch (error) {
-    console.error('Error checking onboarding status:', error);
-    return false;
-  }
+function isProtected(pathname: string): boolean {
+  return PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
-export async function middleware(req: NextRequest) {
-  const res = NextResponse.next()
-  const supabase = createMiddlewareClient({ req, res })
+export async function middleware(request: NextRequest) {
+  const { supabase, user, getResponse } = await updateSession(request);
+  const { pathname } = request.nextUrl;
 
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-
-  const pathname = req.nextUrl.pathname;
-
-  // Public routes that don't require authentication
-  const publicRoutes = ['/', '/login', '/auth/callback'];
-  const isPublicRoute = publicRoutes.includes(pathname);
-
-  // If user has a session
-  if (session) {
-    // If accessing login page or homepage, redirect based on onboarding status
-    if (pathname === '/login' || pathname === '/') {
-      const hasCompletedOnboarding = await checkOnboardingStatus(session.access_token);
-      
-      // If user has completed onboarding (has goals), send to dashboard
-      // If user is new (no goals), send to onboarding
-      if (hasCompletedOnboarding) {
-        return NextResponse.redirect(new URL('/dashboard', req.url));
-      } else {
-        return NextResponse.redirect(new URL('/onboarding', req.url));
-      }
-    }
-    
-    // Allow access to all other routes for authenticated users
-    return res;
+  // Signed-out users cannot open protected pages.
+  if (!user && isProtected(pathname)) {
+    const redirect = NextResponse.redirect(new URL('/', request.url));
+    // Keep any cookie the session refresh set (e.g. cleared tokens).
+    getResponse().cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    return redirect;
   }
 
-  // If no session and trying to access protected route
-  if (!isPublicRoute) {
-    return NextResponse.redirect(new URL('/', req.url));
+  // Signed-in users landing on / or /login go to onboarding or the dashboard.
+  if (user && (pathname === '/' || pathname === '/login')) {
+    const { data: goals } = await supabase.from('goal').select('id').limit(1);
+    const target = goals && goals.length > 0 ? '/dashboard' : '/onboarding';
+    const redirect = NextResponse.redirect(new URL(target, request.url));
+    getResponse().cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    return redirect;
   }
 
-  return res;
+  return getResponse();
 }
 
 export const config = {
-  /*
-   * Match all page routes. This will exclude static assets like
-   * manifest.json, sw-custom.js, and images from the middleware.
-   */
+  // API routes authenticate themselves (401 JSON, not a redirect).
   matcher: [
     '/',
     '/login',
     '/dashboard/:path*',
-    '/onboarding',
-    '/account/:path*',
+    '/analytics/:path*',
+    '/settings/:path*',
     '/chat/:path*',
-    '/contact/:path*',
-    '/features/:path*',
-    '/goals/:path*',
-    '/auth/:path*',
-  ]
-}
+    '/onboarding/:path*',
+  ],
+};

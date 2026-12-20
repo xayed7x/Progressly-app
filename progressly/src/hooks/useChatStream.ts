@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, Dispatch, SetStateAction } from 'react';
-import { useSupabaseClient } from '@supabase/auth-helpers-react';
+import { useSupabaseClient } from '@/components/AuthProvider';
 import { Message } from '@/lib/types';
 import { v4 as uuidv4 } from 'uuid';
 

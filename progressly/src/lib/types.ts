@@ -1,26 +1,23 @@
-export type Activity = {
-  id: string;
-  activity_name: string;
-  start_time: string;
-  end_time: string;
-  category_id: string;
-  created_at: string;
-  updated_at: string;
-  activity_date: string;
-  effective_date: string | null;  // Psychological day (wake-up to wake-up)
-};
-
-export type Category = {
-  id: string;
+/** Minimal category reference embedded in an activity. */
+export type CategoryRef = {
+  id: number;
   name: string;
-  user_id: string;
-  created_at: string;
-  updated_at: string;
   color: string;
 };
 
-export type ActivityReadWithCategory = Activity & {
-  category: Category | null;
+export type Category = CategoryRef & {
+  user_id?: string;
+};
+
+/**
+ * An activity as the dashboard uses it: the server shape (ActivityDto) plus the
+ * local-only fields used for optimistic/offline entries (string ids, isPendingSync).
+ */
+export type ActivityReadWithCategory = Omit<ActivityDto, 'id' | 'category' | 'activity_date'> & {
+  id: number | string;
+  activity_date: string;
+  category: CategoryRef | null;
+  isPendingSync?: boolean;
 };
 
 export type Message = {
@@ -43,16 +40,6 @@ export interface PieChartData {
   duration: number;
   color: string;
   [key: string]: any; // Index signature for Recharts compatibility
-}
-
-export interface DashboardBootstrapData {
-  // Note: Despite the name, this field now contains ALL activities (unlimited retention)
-  // The name is kept for backward compatibility
-  activities_last_3_days: ActivityReadWithCategory[];
-  pie_chart_data: PieChartData[];
-  last_end_time: string | null;
-  categories: Category[];
-  effective_date: string;  // ISO date string for the user's current "day" based on wake-up logic
 }
 
 export interface DailyTarget {
@@ -216,7 +203,7 @@ export interface ActivityPreset {
 /**
  * Extended Activity type with challenge fields
  */
-export type ActivityWithChallenge = Activity & {
+export type ActivityWithChallenge = ActivityReadWithCategory & {
   challenge_id: string | null;
   commitment_id: string | null;
   is_auto_logged: boolean;
@@ -227,7 +214,8 @@ export type ActivityWithChallenge = Activity & {
  */
 export interface CreateChallengeInput {
   name: string;
-  start_date: string;
+  /** Ignored by the server (it uses the user's effective date); kept for older callers. */
+  start_date?: string;
   duration_days: number;
   commitments: Commitment[];
   identity_statement?: string;
@@ -245,4 +233,68 @@ export interface CommitmentProgress {
   actual: number;
   percentage: number;
   status: CommitmentStatusType;
+}
+
+// ============================================
+// API PAYLOAD TYPES (server <-> client contract)
+// ============================================
+
+/** Activity as returned by the server (ids are numbers in the database). */
+export interface ActivityDto {
+  id: number;
+  activity_name: string;
+  /** HH:mm:ss */
+  start_time: string;
+  end_time: string;
+  /** When the row was created (UTC, no zone suffix). NOT the day it belongs to. */
+  activity_date: string;
+  /** The wake-to-wake day the activity belongs to (YYYY-MM-DD). Use THIS for daily views. */
+  effective_date: string | null;
+  category_id: number | null;
+  category: { id: number; name: string; color: string } | null;
+}
+
+export type ChallengeState = 'active' | 'completed';
+
+export interface ChallengeProgressDto {
+  dayNumber: number;
+  totalDays: number;
+  daysRemaining: number;
+  percentComplete: number;
+  isComplete: boolean;
+}
+
+/** A challenge plus the server-computed state/day number (capped at duration_days). */
+export type ChallengeView = Challenge & {
+  state: ChallengeState;
+  progress: ChallengeProgressDto;
+};
+
+export interface ChallengeStats {
+  current_streak: number;
+  longest_streak: number;
+  cumulative_consistency_rate: number;
+  cumulative_diligence_rate: number;
+}
+
+export interface DashboardPayload {
+  timezone: string;
+  /** The user's calendar date in their timezone. */
+  today: string;
+  /** The wake-to-wake day they are currently living. */
+  effective_date: string;
+  /** Activities with effective_date >= window_start (last 60 days). */
+  window_start: string;
+  activities: ActivityDto[];
+  categories: Category[];
+  last_end_time: string | null;
+  challenge: ChallengeView | null;
+  today_metrics: DailyChallengeMetrics | null;
+  stats: ChallengeStats | null;
+}
+
+export interface ActivityHistoryPage {
+  items: ActivityDto[];
+  /** Pass back as `cursor` to get the next (older) page; null when exhausted. */
+  next_cursor: string | null;
 }

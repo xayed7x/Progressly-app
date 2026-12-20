@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, MessageCircle, Settings, BarChart3 } from "lucide-react";
-import { useUser } from "@supabase/auth-helpers-react";
+import { useUser } from "@/components/AuthProvider";
 import Image from "next/image";
 
 const navLinks = [

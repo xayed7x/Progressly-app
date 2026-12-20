@@ -22,7 +22,7 @@ import { logActivity } from '@/app/dashboard/activity-actions';
 import { createCategory } from '@/app/dashboard/category-actions';
 import { CATEGORY_CONFIG } from '@/lib/category-config';
 import { defaultActivityCategories, defaultCategoryHexColors } from '@/lib/constants';
-import { getSupabaseBrowserClient } from '@/lib/supabase-client';
+import { apiFetch } from '@/lib/fetcher';
 import {
   Dialog,
   DialogContent,
@@ -54,7 +54,6 @@ interface QuickTapCategory {
 }
 
 const STORAGE_KEY = 'progressly_running_activity';
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
 const GAP_THRESHOLD_MINUTES = 5; // Show warning if gap > 5 minutes
 
@@ -66,7 +65,6 @@ export function QuickTapLogging({
   lastEndTime,
   onSwitchToManual
 }: QuickTapLoggingProps) {
-  const supabase = getSupabaseBrowserClient();
   const [runningActivity, setRunningActivity] = useState<RunningActivity | null>(null);
   const [elapsedTime, setElapsedTime] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
@@ -89,7 +87,7 @@ export function QuickTapLogging({
 
       if (userCategory) {
         result.push({
-          id: userCategory.id,
+          id: String(userCategory.id),
           name: userCategory.name,
           isUserCategory: true
         });
@@ -105,117 +103,70 @@ export function QuickTapLogging({
     return result;
   }, [categories]);
 
-  // Fetch active timer from backend on mount (cross-device sync)
+  const readLocalTimer = (): RunningActivity | null => {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (!stored) return null;
+      const parsed = JSON.parse(stored) as RunningActivity;
+      return parsed.categoryId && parsed.categoryName && parsed.startTime ? parsed : null;
+    } catch {
+      localStorage.removeItem(STORAGE_KEY);
+      return null;
+    }
+  };
+
+  // Sync timer to the server (cross-device). Failures are non-fatal: localStorage is the fallback.
+  const syncTimerToBackend = async (timer: RunningActivity | null) => {
+    try {
+      if (timer) {
+        await apiFetch('/api/timer/active', {
+          method: 'POST',
+          body: JSON.stringify({
+            category_id: String(timer.categoryId),
+            category_name: timer.categoryName,
+            start_time: timer.startTime,
+          }),
+        });
+      } else {
+        await apiFetch('/api/timer/active', { method: 'DELETE' });
+      }
+    } catch (error) {
+      console.error('Failed to sync timer:', error);
+    }
+  };
+
+  // Fetch active timer from the server on mount (cross-device sync)
   const fetchActiveTimer = useCallback(async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
-      
-      if (!token) {
-        // Not authenticated, use localStorage only
-        const stored = localStorage.getItem(STORAGE_KEY);
-        if (stored) {
-          const parsed = JSON.parse(stored) as RunningActivity;
-          setRunningActivity(parsed);
-        }
-        setIsLoading(false);
-        return;
-      }
-      
-      const response = await fetch(`${API_BASE_URL}/api/timer/active`, {
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        }
-      });
-      
-      if (response.ok) {
-        const data = await response.json();
-        if (data.active_timer) {
-          setRunningActivity({
-            categoryId: data.active_timer.category_id,
-            categoryName: data.active_timer.category_name,
-            startTime: data.active_timer.start_time
-          });
-          // Also save to localStorage as backup
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({
-            categoryId: data.active_timer.category_id,
-            categoryName: data.active_timer.category_name,
-            startTime: data.active_timer.start_time
-          }));
-        } else {
-          // No backend timer, check localStorage fallback
-          const stored = localStorage.getItem(STORAGE_KEY);
-          if (stored) {
-            try {
-              const parsed = JSON.parse(stored) as RunningActivity;
-              if (parsed.categoryId && parsed.categoryName && parsed.startTime) {
-                setRunningActivity(parsed);
-                // Sync to backend
-                syncTimerToBackend(parsed);
-              }
-            } catch (e) {
-              localStorage.removeItem(STORAGE_KEY);
-            }
-          }
-        }
+      const data = await apiFetch<{
+        active_timer: { category_id: string; category_name: string; start_time: string } | null;
+      }>('/api/timer/active');
+
+      if (data.active_timer) {
+        const timer: RunningActivity = {
+          categoryId: data.active_timer.category_id,
+          categoryName: data.active_timer.category_name,
+          startTime: data.active_timer.start_time,
+        };
+        setRunningActivity(timer);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(timer));
       } else {
-        // Backend failed, use localStorage
-        const stored = localStorage.getItem(STORAGE_KEY);
-        if (stored) {
-          const parsed = JSON.parse(stored) as RunningActivity;
-          setRunningActivity(parsed);
+        // No server timer; adopt a locally stored one and push it up.
+        const local = readLocalTimer();
+        if (local) {
+          setRunningActivity(local);
+          syncTimerToBackend(local);
         }
       }
     } catch (error) {
       console.error('Failed to fetch active timer:', error);
-      // Fallback to localStorage
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored) as RunningActivity;
-        setRunningActivity(parsed);
-      }
+      const local = readLocalTimer();
+      if (local) setRunningActivity(local);
     } finally {
       setIsLoading(false);
     }
-  }, [supabase]);
-
-  // Sync timer to backend
-  const syncTimerToBackend = async (timer: RunningActivity | null) => {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
-      
-      if (!token) {
-        console.warn('Cannot sync timer: not authenticated');
-        return;
-      }
-      
-      if (timer) {
-        await fetch(`${API_BASE_URL}/api/timer/active`, {
-          method: 'POST',
-          headers: { 
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            category_id: String(timer.categoryId),
-            category_name: timer.categoryName,
-            start_time: timer.startTime
-          })
-        });
-      } else {
-        await fetch(`${API_BASE_URL}/api/timer/active`, {
-          method: 'DELETE',
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
-      }
-    } catch (error) {
-      console.error('Failed to sync timer to backend:', error);
-    }
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Initial load
   useEffect(() => {
@@ -336,10 +287,10 @@ export function QuickTapLogging({
         formData.set('color', defaultCategoryHexColors[category.name] || '#808080');
         
         const result = await createCategory(formData);
-        if (result.success && result.data) {
+        if (result.success) {
           categoryId = String(result.data.id);
         } else {
-          console.error('Failed to create category:', result.error);
+          console.error('Failed to create category');
           return;
         }
       } catch (error) {

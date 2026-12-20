@@ -46,7 +46,7 @@ const AnimatedPlaceholderInput = React.forwardRef<
         name={name}
         value={value}
         onChange={onChange}
-        className="bg-white placeholder:text-transparent" // Hide the default placeholder
+        className="bg-white/5 border-white/10 text-white placeholder:text-transparent focus-visible:ring-accent1/50" // dark glass; hide the default placeholder
         required
         ref={ref}
       />
@@ -58,7 +58,7 @@ const AnimatedPlaceholderInput = React.forwardRef<
             wrapper="span"
             cursor={true}
             repeat={Infinity}
-            className="text-textLight/70" // Style the animated text to look like a placeholder
+            className="text-white/40" // Style the animated text to look like a placeholder
           />
         </div>
       )}

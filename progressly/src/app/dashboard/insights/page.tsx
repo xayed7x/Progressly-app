@@ -1,42 +1,25 @@
 'use client';
 
-import { getSupabaseBrowserClient } from '@/lib/supabase-client';
 import useSWR from 'swr';
+import { parseISO } from 'date-fns';
 import { DailySummaryChart, ChartSkeleton } from '../_components/DailySummaryChart';
-import { DailySummaryItem, PieChartData } from '@/lib/types';
+import { PieChartData } from '@/lib/types';
+import { fetcher } from '@/lib/fetcher';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://127.0.0.1:8000';
+interface SummaryResponse {
+  date: string;
+  items: { category_id: number; category_name: string; category_color: string; total_duration_minutes: number }[];
+}
 
 export default function InsightsPage() {
-  const supabase = getSupabaseBrowserClient();
+  // "today" is resolved on the server in the user's timezone.
+  const { data, isLoading } = useSWR<SummaryResponse>('/api/summary/daily/today', fetcher);
 
-  const fetcher = async (url: string) => {
-    const { data: { session } } = await supabase.auth.getSession();
-    const token = session?.access_token;
-    if (!token) {
-      throw new Error('User is not authenticated.');
-    }
-    const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!res.ok) {
-      throw new Error('Failed to fetch data');
-    }
-    return res.json();
-  };
-
-  const today = new Date();
-  const dateString = today.toISOString().split('T')[0];
-  const { data: summaryData, isLoading } = useSWR<DailySummaryItem[]>(
-    `${API_BASE_URL}/api/summary/daily/${dateString}`,
-    fetcher
-  );
-
-  const chartData: PieChartData[] | undefined = summaryData?.map(item => ({
-      id: item.category_id,
-      name: item.category_name,
-      duration: item.total_duration_minutes,
-      color: item.category_color,
+  const chartData: PieChartData[] | undefined = data?.items.map((item) => ({
+    id: item.category_id,
+    name: item.category_name,
+    duration: item.total_duration_minutes,
+    color: item.category_color,
   }));
 
   return (
@@ -47,10 +30,10 @@ export default function InsightsPage() {
       </p>
 
       <div className="max-w-4xl mx-auto">
-        {isLoading || !chartData ? (
+        {isLoading || !chartData || !data ? (
           <ChartSkeleton />
         ) : (
-          <DailySummaryChart selectedDate={today} data={chartData} />
+          <DailySummaryChart selectedDate={parseISO(data.date)} data={chartData} />
         )}
       </div>
     </div>

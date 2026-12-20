@@ -17,7 +17,9 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { BehaviorPattern, PatternType } from '@/lib/types';
-import * as patternService from '@/lib/services/patternService';
+import { apiFetch } from '@/lib/fetcher';
+
+// NOT RENDERED: pattern detection is never run, so this shows nothing useful yet.
 
 interface PatternInsightsProps {
   challengeId: string;
@@ -30,7 +32,7 @@ export function PatternInsights({ challengeId }: PatternInsightsProps) {
 
   const loadPatterns = async () => {
     try {
-      const data = await patternService.getPatterns(challengeId);
+      const data = await apiFetch<BehaviorPattern[]>(`/api/challenges/${challengeId}/patterns`);
       setPatterns(data);
     } catch (error) {
       console.error('Error loading patterns:', error);

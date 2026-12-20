@@ -1,0 +1,232 @@
+import 'server-only';
+import { z } from 'zod';
+import type { Ctx } from './context';
+import { badRequest, notFound, unwrap, unwrapRequired } from './errors';
+import { fetchAllRows } from './db';
+import { assertCategoryOwned, listCategories, type CategoryRow } from './categories';
+import { getEffectiveDate } from './effective-date';
+import { refreshMetrics } from './metrics';
+import {
+  addDays,
+  isValidDateStr,
+  isValidTimeStr,
+  normalizeTime,
+  timeToMinutes,
+  todayInTimeZone,
+} from '@/lib/time';
+import type { ActivityDto } from '@/lib/types';
+
+/** How many days of activities the dashboard loads up front. */
+export const DASHBOARD_WINDOW_DAYS = 60;
+/** How far back a user may backfill an activity. */
+const MAX_BACKFILL_DAYS = 365;
+const HISTORY_PAGE_DEFAULT = 100;
+const HISTORY_PAGE_MAX = 200;
+
+const COLUMNS = 'id, activity_name, start_time, end_time, activity_date, effective_date, category_id';
+
+interface ActivityRow {
+  id: number;
+  activity_name: string;
+  start_time: string;
+  end_time: string;
+  activity_date: string;
+  effective_date: string | null;
+  category_id: number | null;
+}
+
+const timeField = z.string().refine(isValidTimeStr, 'Use a valid time (HH:MM).');
+
+export const createActivitySchema = z.object({
+  activity_name: z.string().trim().min(1, 'Activity name is required.').max(200),
+  start_time: timeField,
+  end_time: timeField,
+  category_id: z.number().int().positive().nullable().optional(),
+  /** The day the user is logging into. Optional; defaults to their current effective date. */
+  target_date: z.string().refine(isValidDateStr, 'Invalid date.').optional(),
+});
+
+export const updateActivitySchema = z.object({
+  activity_name: z.string().trim().min(1, 'Activity name is required.').max(200),
+  start_time: timeField,
+  end_time: timeField,
+  category_id: z.number().int().positive().nullable(),
+});
+
+function assertTimesDiffer(start: string, end: string) {
+  if (timeToMinutes(start) === timeToMinutes(end)) {
+    throw badRequest('Start and end time cannot be the same.');
+  }
+}
+
+export function toActivityDto(row: ActivityRow, categories: Map<number, CategoryRow>): ActivityDto {
+  const cat = row.category_id !== null ? categories.get(row.category_id) : undefined;
+  return {
+    id: row.id,
+    activity_name: row.activity_name,
+    start_time: row.start_time,
+    end_time: row.end_time,
+    activity_date: row.activity_date,
+    effective_date: row.effective_date,
+    category_id: row.category_id,
+    category: cat ? { id: cat.id, name: cat.name, color: cat.color } : null,
+  };
+}
+
+async function categoryMap(ctx: Ctx): Promise<Map<number, CategoryRow>> {
+  return new Map((await listCategories(ctx)).map((c) => [c.id, c]));
+}
+
+export async function createActivity(ctx: Ctx, input: unknown): Promise<ActivityDto> {
+  const parsed = createActivitySchema.safeParse(input);
+  if (!parsed.success) throw badRequest(parsed.error.issues[0]?.message ?? 'Invalid activity.');
+  const data = parsed.data;
+  assertTimesDiffer(data.start_time, data.end_time);
+
+  // SECURITY: a category_id that is not the caller's is rejected, not stored.
+  let category: CategoryRow | null = null;
+  if (data.category_id !== null && data.category_id !== undefined) {
+    category = await assertCategoryOwned(ctx, data.category_id);
+  }
+
+  const today = todayInTimeZone(ctx.timeZone, ctx.now);
+  let effectiveDate: string;
+  if (data.target_date) {
+    if (data.target_date > today) throw badRequest("You can't log activities in the future.");
+    if (data.target_date < addDays(today, -MAX_BACKFILL_DAYS)) {
+      throw badRequest('That date is too far in the past.');
+    }
+    effectiveDate = data.target_date;
+  } else {
+    effectiveDate = (await getEffectiveDate(ctx)).effectiveDate;
+  }
+
+  const row = unwrapRequired(
+    'activity.create',
+    await ctx.supabase
+      .from('loggedactivity')
+      .insert({
+        user_id: ctx.userId,
+        activity_name: data.activity_name,
+        start_time: normalizeTime(data.start_time),
+        end_time: normalizeTime(data.end_time),
+        category_id: category?.id ?? null,
+        effective_date: effectiveDate,
+      })
+      .select(COLUMNS)
+      .single()
+  ) as ActivityRow;
+
+  await refreshMetrics(ctx, { affectedDates: [effectiveDate] });
+
+  return toActivityDto(row, new Map(category ? [[category.id, category]] : []));
+}
+
+export async function updateActivity(ctx: Ctx, activityId: number, input: unknown): Promise<ActivityDto> {
+  if (!Number.isInteger(activityId) || activityId <= 0) throw badRequest('Invalid activity.');
+  const parsed = updateActivitySchema.safeParse(input);
+  if (!parsed.success) throw badRequest(parsed.error.issues[0]?.message ?? 'Invalid activity.');
+  const data = parsed.data;
+  assertTimesDiffer(data.start_time, data.end_time);
+
+  let category: CategoryRow | null = null;
+  if (data.category_id !== null) category = await assertCategoryOwned(ctx, data.category_id);
+
+  const row = unwrap(
+    'activity.update',
+    await ctx.supabase
+      .from('loggedactivity')
+      .update({
+        activity_name: data.activity_name,
+        start_time: normalizeTime(data.start_time),
+        end_time: normalizeTime(data.end_time),
+        category_id: category?.id ?? null,
+      })
+      .eq('id', activityId)
+      .eq('user_id', ctx.userId)
+      .select(COLUMNS)
+      .maybeSingle()
+  ) as ActivityRow | null;
+  if (!row) throw notFound('Activity not found.');
+
+  await refreshMetrics(ctx, row.effective_date ? { affectedDates: [row.effective_date] } : {});
+  return toActivityDto(row, new Map(category ? [[category.id, category]] : []));
+}
+
+export async function deleteActivity(ctx: Ctx, activityId: number): Promise<void> {
+  if (!Number.isInteger(activityId) || activityId <= 0) throw badRequest('Invalid activity.');
+  const row = unwrap(
+    'activity.delete',
+    await ctx.supabase
+      .from('loggedactivity')
+      .delete()
+      .eq('id', activityId)
+      .eq('user_id', ctx.userId)
+      .select('effective_date')
+      .maybeSingle()
+  ) as { effective_date: string | null } | null;
+  if (!row) throw notFound('Activity not found.');
+  await refreshMetrics(ctx, row.effective_date ? { affectedDates: [row.effective_date] } : {});
+}
+
+/** Activities with effective_date between `from` and `to` (inclusive), oldest first. */
+export async function listActivitiesBetween(ctx: Ctx, from: string, to: string): Promise<ActivityDto[]> {
+  const [rows, categories] = await Promise.all([
+    fetchAllRows<ActivityRow>('activity.between', (a, b) =>
+      ctx.supabase
+        .from('loggedactivity')
+        .select(COLUMNS)
+        .eq('user_id', ctx.userId)
+        .gte('effective_date', from)
+        .lte('effective_date', to)
+        .order('effective_date', { ascending: true })
+        .order('start_time', { ascending: true })
+        .order('id', { ascending: true })
+        .range(a, b)
+    ),
+    categoryMap(ctx),
+  ]);
+  return rows.map((r) => toActivityDto(r, categories));
+}
+
+export async function listActivitiesForDate(ctx: Ctx, date: string): Promise<ActivityDto[]> {
+  if (!isValidDateStr(date)) throw badRequest('Invalid date.');
+  return listActivitiesBetween(ctx, date, date);
+}
+
+/**
+ * Keyset-paginated history, newest day first. `cursor` is `"<effective_date>_<id>"`
+ * of the last item of the previous page.
+ */
+export async function listActivityHistory(
+  ctx: Ctx,
+  opts: { cursor?: string | null; limit?: number }
+): Promise<{ items: ActivityDto[]; next_cursor: string | null }> {
+  const limit = Math.min(Math.max(Math.trunc(opts.limit ?? HISTORY_PAGE_DEFAULT), 1), HISTORY_PAGE_MAX);
+
+  let query = ctx.supabase
+    .from('loggedactivity')
+    .select(COLUMNS)
+    .eq('user_id', ctx.userId)
+    .not('effective_date', 'is', null)
+    .order('effective_date', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(limit + 1);
+
+  if (opts.cursor) {
+    const m = /^(\d{4}-\d{2}-\d{2})_(\d+)$/.exec(opts.cursor);
+    if (!m || !isValidDateStr(m[1])) throw badRequest('Invalid cursor.');
+    const [, date, id] = m;
+    // (effective_date, id) < (cursor.date, cursor.id)
+    query = query.or(`effective_date.lt.${date},and(effective_date.eq.${date},id.lt.${id})`);
+  }
+
+  const [res, categories] = await Promise.all([query, categoryMap(ctx)]);
+  const rows = (unwrap('activity.history', res) ?? []) as ActivityRow[];
+  const page = rows.slice(0, limit);
+  const last = page[page.length - 1];
+  return {
+    items: page.map((r) => toActivityDto(r, categories)),
+    next_cursor: rows.length > limit && last ? `${last.effective_date}_${last.id}` : null,
+  };
+}

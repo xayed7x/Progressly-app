@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { TypeAnimation } from "react-type-animation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
+import { createChallengeRequest } from "@/hooks/useDashboard";
 import { getSupabaseBrowserClient } from "@/lib/supabase-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -186,25 +187,12 @@ export default function OnboardingPage() {
     
     setIsCreatingChallenge(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) throw new Error("Not authenticated");
-      
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/challenges`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({
-          name: challengeName,
-          start_date: new Date().toISOString().split('T')[0],
-          duration_days: challengeDuration,
-          commitments: commitments,
-          status: 'active'
-        }),
+      // The server computes start/end dates in the user's timezone.
+      await createChallengeRequest({
+        name: challengeName,
+        duration_days: challengeDuration,
+        commitments,
       });
-      
-      if (!response.ok) throw new Error("Failed to create challenge");
       
       toast({
         title: "Challenge Created!",

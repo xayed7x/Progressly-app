@@ -1,90 +1,38 @@
-// src/lib/fetcher.ts
-import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
+// Same-origin API helpers. Auth is the Supabase session cookie; there are no
+// bearer tokens and no separate API host any more.
+import { syncBrowserTimezone } from '@/lib/time/browser-timezone';
 
-// Create a Supabase client instance. 
-// This is safe to run in a browser environment.
-const supabase = createClientComponentClient();
-
-/**
- * Authenticated fetcher for SWR that automatically includes the user's access token.
- * Prepends the API base URL if the path starts with '/api/'.
- * 
- * @param url - The URL or path to fetch from
- * @returns The JSON response
- * @throws Error if not authenticated or if the request fails
- */
-export const fetcher = async (url: string) => {
-  // First, get the current user's session.
-  const { data: { session } } = await supabase.auth.getSession();
-
-  // If there is no session, the user is not logged in.
-  // SWR will treat this as an error.
-  if (!session) {
-    throw new Error('Not authenticated');
+export class ApiClientError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number
+  ) {
+    super(message);
+    this.name = 'ApiClientError';
   }
+}
 
-  // Construct the full URL if it's a relative API path
-  const fullUrl = url.startsWith('/api/') 
-    ? `${process.env.NEXT_PUBLIC_API_BASE_URL}${url}`
-    : url;
-
-  // Now, make the fetch request, but this time,
-  // we add the Authorization header with the user's access token.
-  const res = await fetch(fullUrl, {
-    headers: {
-      'Authorization': `Bearer ${session.access_token}`,
-      'Content-Type': 'application/json',
-    },
+/** fetch() against our own /api routes; throws ApiClientError with a user-safe message. */
+export async function apiFetch<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
+  syncBrowserTimezone(); // so the server computes "today" in the user's timezone
+  const res = await fetch(path, {
+    ...init,
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...(init.headers ?? {}) },
   });
 
   if (!res.ok) {
-    const error: any = new Error('An error occurred while fetching the data.');
+    let message = 'Something went wrong. Please try again.';
     try {
-      error.info = await res.json();
-    } catch (e) {
-      // The response might not be JSON
-      error.info = await res.text();
+      const body = await res.json();
+      if (body && typeof body.error === 'string') message = body.error;
+    } catch {
+      /* non-JSON error body */
     }
-    error.status = res.status;
-    throw error;
+    throw new ApiClientError(message, res.status);
   }
+  return (await res.json()) as T;
+}
 
-  return res.json();
-};
-
-/**
- * Authenticated fetcher specifically for the backend API.
- * Always prepends the API base URL.
- * 
- * @param path - The API path (e.g., '/chat/history')
- * @returns The JSON response
- */
-export const authenticatedFetcher = async (path: string) => {
-  const { data: { session } } = await supabase.auth.getSession();
-
-  if (!session) {
-    throw new Error('Not authenticated');
-  }
-
-  const url = `${process.env.NEXT_PUBLIC_API_BASE_URL}${path}`;
-
-  const res = await fetch(url, {
-    headers: {
-      'Authorization': `Bearer ${session.access_token}`,
-      'Content-Type': 'application/json',
-    },
-  });
-
-  if (!res.ok) {
-    const error: any = new Error(`API error: ${res.statusText}`);
-    try {
-      error.info = await res.json();
-    } catch (e) {
-      error.info = await res.text();
-    }
-    error.status = res.status;
-    throw error;
-  }
-
-  return res.json();
-};
+/** SWR fetcher: `useSWR('/api/...', fetcher)`. */
+export const fetcher = <T = unknown>(url: string) => apiFetch<T>(url);

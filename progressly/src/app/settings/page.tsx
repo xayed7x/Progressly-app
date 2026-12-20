@@ -37,15 +37,7 @@ interface Category {
   color: string;
 }
 
-interface Challenge {
-  id: string;
-  name: string;
-  start_date: string;
-  end_date: string;
-  duration_days: number;
-  status: string;
-  commitments: any[];
-}
+import type { ChallengeView } from "@/lib/types";
 
 export default function SettingsPage() {
   const [user, setUser] = useState<User | null>(null);
@@ -72,7 +64,7 @@ export default function SettingsPage() {
   const [editedMinutes, setEditedMinutes] = useState("");
   
   // Challenge state
-  const [challenge, setChallenge] = useState<Challenge | null>(null);
+  const [challenge, setChallenge] = useState<ChallengeView | null>(null);
   const [showAbandonDialog, setShowAbandonDialog] = useState(false);
   const [isEditingChallengeName, setIsEditingChallengeName] = useState(false);
   const [editedChallengeName, setEditedChallengeName] = useState("");
@@ -201,7 +193,7 @@ export default function SettingsPage() {
     
     const result = await createCategory(newCategoryName, newCategoryColor);
     if (result.success) {
-      setCategories(prev => [...prev, { name: newCategoryName, color: newCategoryColor, ...result.data }]);
+      setCategories(prev => [...prev, { ...result.data, name: newCategoryName, color: newCategoryColor }]);
       setNewCategoryName("");
       setNewCategoryColor("#808080");
       setShowAddCategory(false);
@@ -347,7 +339,7 @@ export default function SettingsPage() {
                       Active Challenge
                     </CardTitle>
                     <CardDescription className="text-gray-400">
-                      Day {Math.ceil((Date.now() - new Date(challenge.start_date).getTime()) / (1000 * 60 * 60 * 24))} of {challenge.duration_days}
+                      {challenge.state === "completed" ? `Challenge complete - all ${challenge.duration_days} days. Start a new one from the dashboard.` : `Day ${challenge.progress.dayNumber} of ${challenge.duration_days}`}
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
