@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { checkOnboardingStatus } from "@/app/onboarding/actions";
 import { getSupabaseBrowserClient } from "@/lib/supabase-client";
 
@@ -46,9 +46,10 @@ export default function VerifyAuthPage() {
   }, [router]);
 
   return (
-    <div className="min-h-screen bg-black flex flex-col items-center justify-center text-white">
-      <Loader2 className="h-10 w-10 animate-spin text-accent mb-4" />
-      <p className="text-gray-400">{status}</p>
-    </div>
+    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-4 px-5" aria-busy="true">
+      <Skeleton className="h-8 w-40" />
+      <Skeleton className="h-24 w-full rounded-3xl" />
+      <p role="status" className="text-sm text-ink-muted">{status}</p>
+    </main>
   );
 }

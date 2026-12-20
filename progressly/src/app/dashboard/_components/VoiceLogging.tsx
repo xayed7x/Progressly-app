@@ -1,4 +1,8 @@
 /**
+ * NOT RENDERED (intentionally): not functional yet - speech-to-activity parsing is not implemented.
+ * Do not mount it on the dashboard until it works end to end.
+ *
+ * 
  * VoiceLogging Component
  * Log activities by speaking
  */

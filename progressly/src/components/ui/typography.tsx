@@ -23,11 +23,11 @@ const weightVariants = {
 } as const;
 
 const colorVariants = {
-  primary: "text-white/90",
-  secondary: "text-white/70",
-  muted: "text-white/60",
-  accent: "text-accent1",
-  error: "text-error",
+  primary: "text-ink",
+  secondary: "text-ink/80",
+  muted: "text-ink-muted",
+  accent: "text-accent",
+  error: "text-warning",
   inherit: "",
 } as const;
 
@@ -106,8 +106,8 @@ const BoldNumber: React.FC<BoldNumberProps> = ({
 }) => {
   return (
     <span className={cn(typographyVariants[size], className)}>
-      <span className="font-bold text-accent1">{value}</span>
-      {unit && <span className="text-white/60 font-normal">{unit}</span>}
+      <span className="font-bold text-accent">{value}</span>
+      {unit && <span className="text-ink-muted font-normal">{unit}</span>}
     </span>
   );
 };

@@ -29,12 +29,16 @@ import type {
   MoodType, 
   CommitmentProgress 
 } from '@/lib/types';
-import * as metricsService from '@/lib/services/metricsService';
+import { apiFetch } from '@/lib/fetcher';
+import { challengeDayNumber, computeDayProgress } from '@/lib/challenge';
+import { durationMinutes } from '@/lib/time';
 
 interface EndOfDaySummaryProps {
   isOpen: boolean;
   onClose: () => void;
   challenge: Challenge;
+  /** The day being reviewed (YYYY-MM-DD) - the day the user is viewing, in their timezone. */
+  date: string;
   activities: ActivityReadWithCategory[];
   commitmentProgress: Record<string, CommitmentProgress>;
   onComplete: () => void;
@@ -50,11 +54,11 @@ interface TimeGap {
 }
 
 const MOODS: { value: MoodType; label: string; icon: React.ReactNode }[] = [
-  { value: 'great', label: 'Great', icon: <Smile className="w-6 h-6 text-green-500" /> },
+  { value: 'great', label: 'Great', icon: <Smile className="w-6 h-6 text-success" /> },
   { value: 'good', label: 'Good', icon: <Smile className="w-6 h-6 text-lime-500" /> },
-  { value: 'okay', label: 'Okay', icon: <Meh className="w-6 h-6 text-yellow-500" /> },
+  { value: 'okay', label: 'Okay', icon: <Meh className="w-6 h-6 text-accent" /> },
   { value: 'bad', label: 'Bad', icon: <Frown className="w-6 h-6 text-orange-500" /> },
-  { value: 'terrible', label: 'Terrible', icon: <Frown className="w-6 h-6 text-red-500" /> },
+  { value: 'terrible', label: 'Terrible', icon: <Frown className="w-6 h-6 text-warning" /> },
 ];
 
 const QUICK_FILL_OPTIONS = ['Personal', 'Break', 'Eating', 'Family', 'Leisure', 'Other'];
@@ -63,6 +67,7 @@ export function EndOfDaySummary({
   isOpen,
   onClose,
   challenge,
+  date,
   activities,
   commitmentProgress,
   onComplete
@@ -73,12 +78,24 @@ export function EndOfDaySummary({
   const [timeGaps, setTimeGaps] = useState<TimeGap[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const today = new Date().toISOString().split('T')[0];
-  const dayNumber = useMemo(() => {
-    const start = new Date(challenge.start_date);
-    const current = new Date(today);
-    return Math.floor((current.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-  }, [challenge.start_date, today]);
+  // Shared helper: capped at duration_days, never "day 104 of 100".
+  const dayNumber = challengeDayNumber(challenge, date);
+
+  // Same function the server uses for daily_challenge_metrics.
+  const dayProgress = useMemo(
+    () =>
+      computeDayProgress(
+        challenge.commitments,
+        activities.map((a) => ({
+          start_time: a.start_time,
+          end_time: a.end_time,
+          category_id: a.category_id,
+          category_name: a.category?.name ?? null,
+        })),
+        date
+      ),
+    [challenge.commitments, activities, date]
+  );
 
   // Detect time gaps - only BETWEEN logged activities, not to end of day
   useMemo(() => {
@@ -122,11 +139,7 @@ export function EndOfDaySummary({
   }, [activities]);
 
   const totalLogged = useMemo(() => {
-    return activities.reduce((sum, a) => {
-      const [h1, m1] = a.start_time.split(':').map(Number);
-      const [h2, m2] = a.end_time.split(':').map(Number);
-      return sum + ((h2 * 60 + m2) - (h1 * 60 + m1));
-    }, 0);
+    return activities.reduce((sum, a) => sum + durationMinutes(a.start_time, a.end_time), 0);
   }, [activities]);
 
   const handleQuickFill = (gapId: string, category: string) => {
@@ -138,25 +151,22 @@ export function EndOfDaySummary({
   const handleSubmit = async () => {
     setIsSubmitting(true);
     try {
-      // Update daily metrics with mood, energy, notes
-      await metricsService.updateDailyContext(challenge.id, today, {
-        mood: mood || undefined,
-        energy_level: energyLevel,
-        notes: notes || undefined
-      });
 
       // TODO: Create activities for filled gaps
       for (const gap of timeGaps.filter(g => g.filled && g.category)) {
         console.log('Would create activity for gap:', gap);
       }
 
-      // Recalculate metrics
-      await metricsService.calculateDailyMetrics(
-        challenge.id,
-        today,
-        challenge,
-        activities
-      );
+      // The server stores mood/energy/notes and recomputes the day's metrics itself.
+      await apiFetch(`/api/challenges/${challenge.id}/review`, {
+        method: 'POST',
+        body: JSON.stringify({
+          date,
+          mood: mood ?? null,
+          energy_level: energyLevel,
+          notes: notes || null,
+        }),
+      });
 
       onComplete();
       onClose();
@@ -198,7 +208,7 @@ export function EndOfDaySummary({
               ) : (
                 activities.map((activity, idx) => (
                   <div key={idx} className="flex items-center gap-3 text-sm">
-                    <Check className="w-4 h-4 text-green-500" />
+                    <Check className="w-4 h-4 text-success" />
                     <span className="font-medium">{activity.activity_name}</span>
                     <span className="text-muted-foreground">
                       {activity.start_time.slice(0, 5)} - {activity.end_time.slice(0, 5)}
@@ -253,39 +263,18 @@ export function EndOfDaySummary({
             <h3 className="font-medium mb-3">Today's Goal Status</h3>
             <div className="space-y-2">
               {challenge.commitments.map((commitment) => {
-                // Calculate actual progress from activities
-                const categoryName = commitment.category || commitment.habit;
-                const relevantActivities = activities.filter((a) => 
-                  a.category?.name?.toLowerCase() === categoryName?.toLowerCase() ||
-                  a.activity_name?.toLowerCase().includes(commitment.habit?.toLowerCase())
-                );
-                
-                // Calculate total time for this category
-                let actual = 0;
-                if (commitment.unit === 'hours' || commitment.unit === 'minutes') {
-                  const totalMinutes = relevantActivities.reduce((sum, a) => {
-                    const [h1, m1] = a.start_time.split(':').map(Number);
-                    const [h2, m2] = a.end_time.split(':').map(Number);
-                    return sum + ((h2 * 60 + m2) - (h1 * 60 + m1));
-                  }, 0);
-                  actual = commitment.unit === 'hours' 
-                    ? Math.round((totalMinutes / 60) * 10) / 10 
-                    : totalMinutes;
-                } else {
-                  actual = relevantActivities.length > 0 ? 1 : 0;
-                }
-                
-                const target = typeof commitment.target === 'number' ? commitment.target : 1;
-                const isComplete = actual >= target;
-                
+                const status = dayProgress.statuses[commitment.id];
+                if (!status || status.status === 'not_applicable') return null;
+                const isComplete = status.status === 'complete';
+                const actual = typeof status.actual === 'number' ? status.actual : status.actual === 'yes' ? 1 : 0;
+
                 return (
                   <div key={commitment.id} className="flex items-center justify-between text-sm">
                     <span>{commitment.habit}</span>
                     <span className={`flex items-center gap-1 ${isComplete ? 'text-green-600' : 'text-orange-600'}`}>
-                      {commitment.target === 'complete' 
+                      {commitment.target === 'complete'
                         ? (isComplete ? '✓ Complete' : '○ Not done')
-                        : `${actual}/${commitment.target} ${commitment.unit}`
-                      }
+                        : `${actual}/${commitment.target} ${commitment.unit ?? 'hours'}`}
                       {isComplete ? <Check className="w-4 h-4" /> : null}
                     </span>
                   </div>

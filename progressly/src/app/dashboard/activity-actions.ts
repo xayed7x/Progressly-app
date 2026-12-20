@@ -1,102 +1,38 @@
 "use server";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
-
-import { createServerActionClient } from "@supabase/auth-helpers-nextjs";
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { action } from "@/server/route";
+import { createActivity, deleteActivity as deleteActivityRecord } from "@/server/activities";
 
-export async function logActivity(
-  formData: FormData,
-  target_date: string // Add target_date parameter
-) {
-  const supabase = createServerActionClient({ cookies });
-  const { data: { session } } = await supabase.auth.getSession();
-  const token = session?.access_token;
+/**
+ * Logs an activity for `target_date` (the day the user is viewing/logging into).
+ * The server validates the date, the times and that the category belongs to the user.
+ */
+export async function logActivity(formData: FormData, target_date: string) {
+  const categoryRaw = formData.get("category_id");
+  const name = formData.get("activity_name");
+  const start = formData.get("start_time");
+  const end = formData.get("end_time");
 
-  if (!token) {
-    return { success: false, error: "User not authenticated." };
+  if (!name || !start || !end || !categoryRaw) {
+    return { success: false as const, error: "All fields are required." };
   }
 
-  // Extract data from the form
-  const activityData = {
-    activity_name: formData.get("activity_name") as string,
-    start_time: formData.get("start_time") as string,
-    end_time: formData.get("end_time") as string,
-    category_id: formData.get("category_id")
-      ? Number(formData.get("category_id"))
-      : null,
-    target_date: target_date, // Include target_date in the payload
-  };
-
-  // Basic validation
-  if (
-    !activityData.activity_name ||
-    !activityData.start_time ||
-    !activityData.end_time ||
-    activityData.category_id === null
-  ) {
-    return { success: false, error: "All fields are required." };
-  }
-
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/activities`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(activityData),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json();
-      console.error("API Error:", errorData);
-      return {
-        success: false,
-        error: errorData.detail || "Failed to log activity",
-      };
-    }
-
-    // This tells Next.js to refresh the data on the dashboard page
-    revalidatePath("/dashboard");
-    return { success: true, data: await response.json() };
-  } catch (error) {
-    console.error("Network or other error:", error);
-    return { success: false, error: "An unexpected error occurred." };
-  }
+  const result = await action((ctx) =>
+    createActivity(ctx, {
+      activity_name: String(name),
+      start_time: String(start),
+      end_time: String(end),
+      category_id: Number(categoryRaw),
+      target_date,
+    })
+  );
+  if (result.success) revalidatePath("/dashboard");
+  return result;
 }
 
 export async function deleteActivity(activityId: number) {
-  const supabase = createServerActionClient({ cookies });
-  const { data: { session } } = await supabase.auth.getSession();
-  const token = session?.access_token;
-
-  if (!token) {
-    return { success: false, error: "User not authenticated." };
-  }
-
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/activities/${activityId}`, {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json();
-      console.error("API Error:", errorData);
-      return {
-        success: false,
-        error: errorData.detail || "Failed to delete activity",
-      };
-    }
-
-    revalidatePath("/dashboard");
-    return { success: true, data: { message: "Activity deleted" } };
-  } catch (error) {
-    console.error("Network or other error:", error);
-    return { success: false, error: "An unexpected error occurred." };
-  }
+  const result = await action((ctx) => deleteActivityRecord(ctx, activityId));
+  if (result.success) revalidatePath("/dashboard");
+  return result;
 }

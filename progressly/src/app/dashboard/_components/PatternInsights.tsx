@@ -17,7 +17,9 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { BehaviorPattern, PatternType } from '@/lib/types';
-import * as patternService from '@/lib/services/patternService';
+import { apiFetch } from '@/lib/fetcher';
+
+// NOT RENDERED: pattern detection is never run, so this shows nothing useful yet.
 
 interface PatternInsightsProps {
   challengeId: string;
@@ -30,7 +32,7 @@ export function PatternInsights({ challengeId }: PatternInsightsProps) {
 
   const loadPatterns = async () => {
     try {
-      const data = await patternService.getPatterns(challengeId);
+      const data = await apiFetch<BehaviorPattern[]>(`/api/challenges/${challengeId}/patterns`);
       setPatterns(data);
     } catch (error) {
       console.error('Error loading patterns:', error);
@@ -53,10 +55,10 @@ export function PatternInsights({ challengeId }: PatternInsightsProps) {
   const getIcon = (type: PatternType) => {
     switch (type) {
       case 'weak_day': return <AlertTriangle className="w-5 h-5 text-orange-500" />;
-      case 'strong_time': return <Target className="w-5 h-5 text-green-500" />;
-      case 'recovery_speed': return <TrendingUp className="w-5 h-5 text-blue-500" />;
-      case 'failure_trigger': return <Zap className="w-5 h-5 text-red-500" />;
-      default: return <Lightbulb className="w-5 h-5 text-yellow-500" />;
+      case 'strong_time': return <Target className="w-5 h-5 text-success" />;
+      case 'recovery_speed': return <TrendingUp className="w-5 h-5 text-accent" />;
+      case 'failure_trigger': return <Zap className="w-5 h-5 text-warning" />;
+      default: return <Lightbulb className="w-5 h-5 text-accent" />;
     }
   };
 

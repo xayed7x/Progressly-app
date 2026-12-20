@@ -14,52 +14,27 @@ export const metadata: Metadata = {
   },
 };
 
+const FEATURES = [
+  { title: "Focus timer", body: "Pick a subject, tap start, and your session is logged when you stop. It keeps running across devices." },
+  { title: "100-day grid", body: "One square per day. Hit your study target and it fills in, so your streak is something you can see." },
+  { title: "AI coach", body: "Ask what to revise next or how your week went. The coach reads your sessions and your plan before it answers." },
+  { title: "Analytics that stay honest", body: "Daily totals, weekly trends and target-versus-actual, all computed from the sessions you logged." },
+];
+
 export default function FeaturesPage() {
   return (
-    <main className="container mx-auto px-4 py-12">
-      <div className="max-w-4xl mx-auto">
-        <h1 className="font-serif text-4xl font-bold text-secondary mb-6">
-          Powerful Features for Peak Productivity
-        </h1>
-        
-        <div className="grid md:grid-cols-2 gap-8 mt-12">
-          <div className="bg-secondary/5 p-6 rounded-lg">
-            <h2 className="text-2xl font-semibold text-secondary mb-4">
-              AI-Powered Time Tracking
-            </h2>
-            <p className="text-textLight/80">
-              Intelligent activity logging with smart categorization and pattern recognition to help you understand where your time really goes.
-            </p>
-          </div>
-          
-          <div className="bg-secondary/5 p-6 rounded-lg">
-            <h2 className="text-2xl font-semibold text-secondary mb-4">
-              Goal Setting & Progress Tracking
-            </h2>
-            <p className="text-textLight/80">
-              Set meaningful goals and track your progress with visual analytics and insights that keep you motivated and on track.
-            </p>
-          </div>
-          
-          <div className="bg-secondary/5 p-6 rounded-lg">
-            <h2 className="text-2xl font-semibold text-secondary mb-4">
-              Beautiful Analytics Dashboard
-            </h2>
-            <p className="text-textLight/80">
-              Visualize your productivity patterns with elegant charts and reports that reveal actionable insights about your habits.
-            </p>
-          </div>
-          
-          <div className="bg-secondary/5 p-6 rounded-lg">
-            <h2 className="text-2xl font-semibold text-secondary mb-4">
-              Progressive Web App
-            </h2>
-            <p className="text-textLight/80">
-              Access Progressly anywhere with our PWA - works offline, installs on any device, and provides a native app experience.
-            </p>
-          </div>
-        </div>
-      </div>
+    <main className="mx-auto w-full max-w-3xl px-5 py-12">
+      <h1 className="text-[32px] font-extrabold leading-tight tracking-tight text-ink">
+        Built for a 100-day exam sprint
+      </h1>
+      <ul className="mt-8 grid gap-4 md:grid-cols-2">
+        {FEATURES.map((f) => (
+          <li key={f.title} className="rounded-2xl bg-surface p-5 shadow-[inset_0_0_0_1px_var(--line)]">
+            <h2 className="text-lg font-bold text-ink">{f.title}</h2>
+            <p className="mt-2 text-[15px] leading-relaxed text-ink-muted">{f.body}</p>
+          </li>
+        ))}
+      </ul>
     </main>
   );
 }

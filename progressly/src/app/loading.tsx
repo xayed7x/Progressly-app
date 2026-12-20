@@ -1,17 +1,13 @@
+import { Skeleton } from "@/components/ui/skeleton";
+
+/** Route-transition fallback: skeleton blocks, never a full-screen spinner. */
 export default function Loading() {
   return (
-    <div className="min-h-screen bg-black text-white flex items-center justify-center relative overflow-hidden">
-      {/* Background Elements */}
-      <div className="absolute top-0 left-0 w-full h-full overflow-hidden z-0 pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-accent/20 rounded-full blur-[100px]" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-blue-500/20 rounded-full blur-[100px]" />
-      </div>
-
-      {/* Loading Content */}
-      <div className="relative z-10 flex flex-col items-center gap-4">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-accent"></div>
-        <p className="text-lg text-gray-400">Loading...</p>
-      </div>
+    <div className="mx-auto w-full max-w-2xl space-y-5 px-4 pb-8 pt-8" aria-busy="true" aria-label="Loading">
+      <Skeleton className="h-9 w-48" />
+      <Skeleton className="h-28 w-full rounded-3xl" />
+      <Skeleton className="h-40 w-full rounded-3xl" />
+      <Skeleton className="h-24 w-full rounded-3xl" />
     </div>
   );
 }

@@ -51,7 +51,7 @@ export default function CategorySelect({
       formData.set("name", presetName);
       formData.set("color", defaultCategoryHexColors[presetName] || "#808080");
       const result = await createCategory(formData);
-      if (result.success && result.data) {
+      if (result.success) {
         setValue(String(result.data.id));
         return;
       }
@@ -62,7 +62,7 @@ export default function CategorySelect({
 
   return (
     <Select name={name} value={value} onValueChange={handleValueChange}>
-      <SelectTrigger className="w-full bg-white">
+      <SelectTrigger className="w-full">
         <SelectValue placeholder="Select a category" />
       </SelectTrigger>
       <SelectContent>
@@ -125,7 +125,7 @@ export default function CategorySelect({
             setValue(String(cat.id));
           }}
         >
-          <div className="flex items-center gap-2 p-2 cursor-pointer text-sm text-textDark hover:bg-secondary/80 rounded-sm">
+          <div className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg p-2 text-sm text-ink-muted hover:bg-white/5 hover:text-ink">
             <PlusCircle size={16} />
             <span>Create New Category</span>
           </div>

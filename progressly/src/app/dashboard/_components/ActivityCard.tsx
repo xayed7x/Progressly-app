@@ -1,12 +1,10 @@
-import { ActivityReadWithCategory } from "@/lib/types";
-import { format, parse } from "date-fns";
-import { Button } from "@/components/ui/button";
-import { Typography } from "@/components/ui/typography";
-import { Pencil, CloudOff, Trash2 } from "lucide-react";
+"use client";
+
 import { useState } from "react";
-import { EditActivityDialog } from "./EditActivityDialog";
-import { CategoryTag } from "./CategoryTag";
-import { deleteActivity } from "@/app/dashboard/activity-actions";
+import { motion } from "framer-motion";
+import { Pencil, CloudOff, Trash2 } from "lucide-react";
+import type { ActivityReadWithCategory } from "@/lib/types";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -16,146 +14,139 @@ import {
   DialogTitle,
   DialogClose,
 } from "@/components/ui/dialog";
+import { EditActivityDialog } from "./EditActivityDialog";
+import { deleteActivity } from "@/app/dashboard/activity-actions";
+import { defaultCategoryHexColors } from "@/lib/constants";
+import { durationMinutes } from "@/lib/time";
+import { formatClockTime, formatMinutes } from "@/lib/format";
 
-const formatTime = (timeStr: string | undefined) => {
-  if (!timeStr) return "N/A";
-  try {
-    // Try parsing as HH:mm:ss first
-    const timeWithSeconds = parse(timeStr, "HH:mm:ss", new Date());
-    if (!isNaN(timeWithSeconds.getTime())) {
-      return format(timeWithSeconds, "h:mm a");
-    }
-  } catch (e) {
-    // Ignore error and try next format
-  }
-
-  try {
-    // Try parsing as HH:mm
-    const timeWithoutSeconds = parse(timeStr, "HH:mm", new Date());
-    if (!isNaN(timeWithoutSeconds.getTime())) {
-      return format(timeWithoutSeconds, "h:mm a");
-    }
-  } catch (e) {
-    // Ignore error
-  }
-
-  console.error("Invalid time format passed to formatTime:", timeStr);
-  return "Invalid Time";
-};
-
+/**
+ * One row of the timeline: start time | subject dot on the rail | name + duration.
+ * Edit and delete keep their existing behaviour.
+ */
 export default function ActivityCard({
   activity,
-  onActivityUpdated, // SWR mutate function for instant UI refresh
-  isPendingSync = false, // New prop for offline activities
-  index, // Add index to props
+  onActivityUpdated,
+  isPendingSync = false,
+  index = 0,
+  isLast = false,
 }: {
   activity: ActivityReadWithCategory;
   onActivityUpdated: () => void;
   isPendingSync?: boolean;
-  index?: number; // Add index to props interface
+  index?: number;
+  isLast?: boolean;
 }) {
-  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-  const [isConfirmDeleteDialogOpen, setConfirmDeleteDialogOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const color =
+    (activity.category?.name && defaultCategoryHexColors[activity.category.name]) ||
+    activity.category?.color ||
+    "#808080";
+  let minutes = 0;
+  try {
+    minutes = durationMinutes(activity.start_time, activity.end_time);
+  } catch {
+    /* malformed time: show no duration */
+  }
 
   const handleDelete = async () => {
     setIsDeleting(true);
     try {
       await deleteActivity(Number(activity.id));
-      onActivityUpdated(); // Trigger SWR mutation to refresh the list
+      onActivityUpdated();
     } catch (error) {
       console.error("Failed to delete activity", error);
-      // Optionally, show an error toast to the user
     } finally {
-      setConfirmDeleteDialogOpen(false);
+      setIsDeleteOpen(false);
       setIsDeleting(false);
     }
   };
 
   return (
     <>
-      <div className="relative">
-        <div className="p-4 rounded-lg text-primary bg-secondary/90">
-          <div className="flex flex-col gap-3">
-            {/* Tier 1: Main Info (Name and Time) */}
-            <div className="flex flex-col">
-              <Typography variant="body" weight="semibold" className="truncate text-black">
-                {activity.activity_name}
-              </Typography>
-              <div className="flex items-center gap-2">
-                <Typography variant="body-sm" className="text-black/70">
-                  {formatTime(activity.start_time)} -{" "}
-                  {formatTime(activity.end_time)}
-                </Typography>
-                {isPendingSync && (
-                  <div title="Pending sync">
-                    <CloudOff className="h-4 w-4 text-orange-400" />
-                  </div>
-                )}
-              </div>
-            </div>
+      <motion.li
+        layout="position"
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25, delay: Math.min(index, 6) * 0.03 }}
+        className="grid grid-cols-[60px_16px_minmax(0,1fr)] gap-x-3"
+      >
+        <div className="tnum pt-3 text-right text-xs font-semibold leading-5 text-ink-muted">
+          {formatClockTime(activity.start_time)}
+        </div>
 
-            {/* Tier 2: Footer (Category and Actions) */}
-            <div className="flex justify-between items-center pt-2">
-              <CategoryTag categoryName={activity.category?.name} />
-              <div className="flex items-center gap-1">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-6 w-6 p-0 text-primary/70 hover:text-primary hover:bg-black/10"
-                  onClick={() => setIsEditDialogOpen(true)}
-                  disabled={isDeleting}
-                >
-                  <Pencil className="h-3 w-3" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-6 w-6 p-0 text-red-500/60 hover:text-red-500 hover:bg-red-500/10"
-                  onClick={() => setConfirmDeleteDialogOpen(true)}
-                  disabled={isDeleting}
-                >
-                  <Trash2 className="h-3 w-3" />
-                </Button>
-              </div>
-            </div>
+        {/* Rail */}
+        <div className="relative flex justify-center" aria-hidden="true">
+          {!isLast && <span className="absolute bottom-[-4px] top-6 w-px bg-white/10" />}
+          <span className="relative z-10 mt-[18px] h-3 w-3 rounded-full ring-4 ring-canvas" style={{ backgroundColor: color }} />
+        </div>
+
+        <div className="flex min-h-[56px] items-center justify-between gap-2 pb-3">
+          <div className="min-w-0">
+            <p className="truncate text-[15px] font-semibold text-ink">{activity.activity_name}</p>
+            <p className="tnum flex items-center gap-1.5 text-sm text-ink-muted">
+              {minutes > 0 ? formatMinutes(minutes) : "—"}
+              {activity.category?.name && activity.category.name !== activity.activity_name && (
+                <span className="truncate">· {activity.category.name}</span>
+              )}
+              {isPendingSync && (
+                <span title="Waiting to sync" className="inline-flex items-center gap-1 text-warning">
+                  <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="sr-only">Waiting to sync</span>
+                </span>
+              )}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center">
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-11 w-11"
+              onClick={() => setIsEditOpen(true)}
+              disabled={isDeleting}
+              aria-label={`Edit ${activity.activity_name}`}
+            >
+              <Pencil />
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-11 w-11 hover:text-warning"
+              onClick={() => setIsDeleteOpen(true)}
+              disabled={isDeleting}
+              aria-label={`Delete ${activity.activity_name}`}
+            >
+              <Trash2 />
+            </Button>
           </div>
         </div>
-      </div>
+      </motion.li>
 
-      {/* Edit Dialog */}
       <EditActivityDialog
         activity={activity}
-        isOpen={isEditDialogOpen}
-        onClose={() => setIsEditDialogOpen(false)}
+        isOpen={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
         onActivityUpdated={onActivityUpdated}
       />
 
-      {/* Delete Confirmation Dialog */}
-      <Dialog open={isConfirmDeleteDialogOpen} onOpenChange={setConfirmDeleteDialogOpen}>
-        <DialogContent className="sm:max-w-[425px] bg-secondary text-textDark border border-border">
+      <Dialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
+        <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle>Are you absolutely sure?</DialogTitle>
+            <DialogTitle>Delete this session?</DialogTitle>
             <DialogDescription>
-              This action cannot be undone. This will permanently delete the activity
-              <span className="font-semibold text-primary/90"> {activity.activity_name}</span>.
+              <span className="font-semibold text-ink">{activity.activity_name}</span> will be removed from your day.
+              This can&apos;t be undone.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
+          <DialogFooter className="gap-2">
             <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
+              <Button variant="outline">Keep it</Button>
             </DialogClose>
-            <Button
-              variant="destructive"
-              className="bg-red-600 hover:bg-red-700"
-              onClick={handleDelete}
-              disabled={isDeleting}
-            >
-              {isDeleting ? (
-                <div className="h-4 w-4 border-2 border-t-transparent border-current rounded-full animate-spin" />
-              ) : (
-                "Confirm Delete"
-              )}
+            <Button variant="destructive" onClick={handleDelete} disabled={isDeleting}>
+              {isDeleting ? "Deleting…" : "Delete session"}
             </Button>
           </DialogFooter>
         </DialogContent>

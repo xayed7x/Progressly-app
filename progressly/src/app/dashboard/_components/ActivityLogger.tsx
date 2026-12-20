@@ -1,13 +1,5 @@
 "use client";
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { logActivity } from "@/app/dashboard/activity-actions";
@@ -36,6 +28,7 @@ export default function ActivityLogger({
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [activityName, setActivityName] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const isOnline = useOnlineStatus();
   
   // Check if we're in a late-night session (logging to a past date)
@@ -43,6 +36,7 @@ export default function ActivityLogger({
   const isLateNightSession = !isToday(selectedDate) && currentHour < 6;
 
   const handleFormSubmit = async (formData: FormData) => {
+    setError(null);
     const startTime = formData.get("start_time") as string;
     const endTime = formData.get("end_time") as string;
 
@@ -62,12 +56,12 @@ export default function ActivityLogger({
       if (isOnline) {
         // Online: Send to backend API
         const result = await logActivity(formData, target_date);
-        if (result.success && result.data) {
+        if (result.success) {
           setActivityName(""); // Clear the activity name input
           onActivityLogged(result.data); // Pass the new activity to the callback
         } else {
           // Handle error display
-          alert(result.error);
+          setError(result.error || "Couldn't save that session. Please try again.");
         }
       } else {
         // Offline: Save to IndexedDB
@@ -103,69 +97,46 @@ export default function ActivityLogger({
       }
     } catch (error) {
       console.error("Error submitting activity:", error);
-      alert("Failed to save activity. Please try again.");
+      setError("Couldn't save that session. Please try again.");
     }
   };
 
   return (
-    <form
-      ref={formRef}
-      action={handleFormSubmit}
-    >
-      <Card className="bg-secondary text-textDark w-full max-w-lg">
-        <CardHeader>
-          {isLateNightSession && (
-            <div className="flex items-center gap-2 px-3 py-2 mb-2 bg-purple-500/10 border border-purple-500/30 text-purple-300 rounded-lg text-sm">
-              <Moon className="h-4 w-4" />
-              <span>🌙 Still in your {format(selectedDate, "MMM d")} session</span>
-            </div>
-          )}
-          <CardTitle className="font-serif text-2xl">
-            Log Your Activity
-          </CardTitle>
-          <CardDescription>What have you accomplished?</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="activity-name">Activity Name</Label>
-            <AnimatedPlaceholderInput
-              name="activity_name"
-              value={activityName}
-              onChange={(e) => setActivityName(e.target.value)}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="start-time">Start Time</Label>
-              <Input
-                id="start-time"
-                name="start_time"
-                type="time"
-                className="bg-white"
-                defaultValue={lastEndTime}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="end-time">End Time</Label>
-              <Input
-                id="end-time"
-                name="end_time"
-                type="time"
-                className="bg-white"
-                required
-              />
-            </div>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="category">Category</Label>
-            <CategorySelect name="category_id" categories={categories} />
-          </div>
-        </CardContent>
-        <CardFooter>
-          <SubmitButton pendingText="Logging...">Log Activity</SubmitButton>
-        </CardFooter>
-      </Card>
+    <form ref={formRef} action={handleFormSubmit} className="space-y-4">
+      {isLateNightSession && (
+        <div className="flex items-center gap-2 rounded-xl bg-raised px-3 py-2.5 text-sm text-ink-muted">
+          <Moon className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+          <span>Still in your {format(selectedDate, "MMM d")} day</span>
+        </div>
+      )}
+      <div className="space-y-2">
+        <Label htmlFor="activity-name" className="text-ink-muted">What did you do?</Label>
+        <AnimatedPlaceholderInput
+          name="activity_name"
+          value={activityName}
+          onChange={(e) => setActivityName(e.target.value)}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2">
+          <Label htmlFor="start-time" className="text-ink-muted">Start</Label>
+          <Input id="start-time" name="start_time" type="time" defaultValue={lastEndTime} required />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="end-time" className="text-ink-muted">End</Label>
+          <Input id="end-time" name="end_time" type="time" required />
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="category" className="text-ink-muted">Subject</Label>
+        <CategorySelect name="category_id" categories={categories} />
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-warning">
+          {error}
+        </p>
+      )}
+      <SubmitButton pendingText="Saving…">Save session</SubmitButton>
     </form>
   );
 }

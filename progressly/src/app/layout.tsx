@@ -1,22 +1,17 @@
 'use client';
 
 import type { Metadata } from "next";
-import { inter, instrumentSerif } from "./fonts";
+import { manrope, hindSiliguri } from "./fonts";
 import "./globals.css";
 import Providers from "./Providers";
-import { useState, useEffect } from 'react';
-import { SessionContextProvider } from '@supabase/auth-helpers-react';
-import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
-import type { Database } from '@/lib/types_db';
-import { SupabaseClient } from '@supabase/supabase-js'; // Import SupabaseClient
+import { useEffect } from 'react';
+import { AuthProvider } from '@/components/AuthProvider';
 
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [supabaseClient] = useState(() => createClientComponentClient<Database>());
-
   useEffect(() => {
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
@@ -34,10 +29,12 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`dark ${inter.variable} ${instrumentSerif.variable}`}
+      className={`dark ${manrope.variable} ${hindSiliguri.variable}`}
       suppressHydrationWarning
     >
       <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+        <meta name="theme-color" content="#0E0F13" />
         {/* Primary Meta Tags */}
         <title>Progressly - Track Your 24 Hours & Achieve Your Goals</title>
         <meta name="title" content="Progressly - Track Your 24 Hours & Achieve Your Goals" />
@@ -102,10 +99,10 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="flex flex-col h-screen">
-        <SessionContextProvider supabaseClient={supabaseClient as unknown as SupabaseClient<any, 'public'>}>
+      <body className="min-h-dvh bg-canvas font-sans text-ink">
+        <AuthProvider>
           <Providers>{children}</Providers>
-        </SessionContextProvider>
+        </AuthProvider>
       </body>
     </html>
   );

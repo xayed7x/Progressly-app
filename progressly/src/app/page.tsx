@@ -1,115 +1,66 @@
-// In app/page.tsx
-
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useEffect } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase-client";
-import { cn } from "@/lib/utils";
 import AuthCard from "./_components/AuthCard";
 
-const scenes = [
-  {
-    image: "/images/scene-1.png",
-  },
-  {
-    image: "/images/scene-2.png",
-  },
-  {
-    image: "/images/scene-3.png",
-  },
-  {
-    image: "/images/scene-4.png",
-  },
-];
-
 export default function HomePage() {
-  const [activeIndex, setActiveIndex] = useState(0);
   const router = useRouter();
   const supabase = getSupabaseBrowserClient();
 
-  // Client-side authentication check and redirect
+  // Signed-in users go straight to their dashboard (the middleware does this too).
   useEffect(() => {
-    const checkAuth = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (session) {
-        router.replace("/dashboard");
-      }
-    };
-
-    checkAuth();
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) router.replace("/dashboard");
+    });
   }, [router, supabase]);
 
-  const callback = () => {
-    setActiveIndex((prevIndex) => (prevIndex + 1) % scenes.length);
-  };
-  const savedCallback = useRef(callback);
-
-  useEffect(() => {
-    savedCallback.current = callback;
-  });
-
-  useEffect(() => {
-    const tick = () => {
-      savedCallback.current();
-    };
-    const interval = setInterval(tick, 5000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const activeScene = scenes[activeIndex];
-
   return (
-    <main className="relative h-screen w-full overflow-hidden bg-black">
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeIndex}
-          className="absolute inset-0"
-          initial={{ opacity: 0, scale: 1.05 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 1.5 }}
-        >
-          {/* Background Image */}
-          {activeScene.image ? (
-            <Image
-              src={activeScene.image}
-              alt="Background"
-              fill
-              className="object-cover brightness-[0.8]"
-              priority
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-8 pt-safe">
+      <div className="flex items-center gap-2.5 pt-8">
+        <Image src="/images/logo.png" alt="" width={36} height={36} className="rounded-xl" priority />
+        <span className="text-lg font-extrabold tracking-tight text-ink">Progressly</span>
+      </div>
+
+      <div className="flex flex-1 flex-col justify-center py-10">
+        <h1 className="text-[40px] font-extrabold leading-[1.08] tracking-tight text-ink">
+          A 100-day study sprint with an AI coach.
+        </h1>
+        <p className="mt-4 max-w-sm text-base leading-relaxed text-ink-muted">
+          Time every study session, fill one square a day, and ask a coach that knows your week what to do next.
+        </p>
+
+        {/* A glimpse of the 100-day grid: the thing you are here to fill. */}
+        <div className="mt-8 grid grid-cols-10 gap-1.5" aria-hidden="true">
+          {Array.from({ length: 30 }, (_, i) => (
+            <span
+              key={i}
+              className={
+                "aspect-square rounded-[5px] " +
+                ([0, 1, 2, 4, 5, 6, 8, 9, 10, 11, 13, 14, 15, 16].includes(i)
+                  ? "bg-accent"
+                  : [3, 7, 12].includes(i)
+                    ? "bg-accent/35"
+                    : i === 17
+                      ? "bg-accent/10 ring-2 ring-inset ring-accent"
+                      : "bg-white/[0.06]")
+              }
             />
-          ) : (
-            <div className="absolute inset-0 bg-primary" />
-          )}
+          ))}
+        </div>
 
-          {/* Gradient Overlay */}
-          <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/60" />
-        </motion.div>
-      </AnimatePresence>
-
-      {/* Logo or Brand Mark at Top */}
-      <div className="absolute top-12 left-0 right-0 z-10 flex justify-center">
-        <div className="flex flex-col items-center">
-           <Image
-             src="/images/logo.png"
-             alt="Progressly Logo"
-             width={60}
-             height={60}
-             className="drop-shadow-lg"
-           />
-           <h1 className="mt-2 text-2xl font-bold text-white tracking-wider drop-shadow-md font-serif">
-             PROGRESSLY
-           </h1>
+        <div className="mt-10">
+          <AuthCard />
         </div>
       </div>
 
-      {/* Auth Card Overlay */}
-      <AuthCard />
+      <footer className="flex justify-center gap-6 text-sm text-ink-muted">
+        <Link href="/features" className="inline-flex min-h-[44px] items-center hover:text-ink">Features</Link>
+        <Link href="/contact" className="inline-flex min-h-[44px] items-center hover:text-ink">Contact</Link>
+      </footer>
     </main>
   );
 }

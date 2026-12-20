@@ -18,7 +18,7 @@ export default function GoalForm() {
       }}
     >
       <CardContent>
-        <Input name="goal" className="bg-white" required />
+        <Input name="goal" className="bg-raised" required />
       </CardContent>
       <CardFooter>
         <SubmitButton pendingText="Adding Goal...">Add Goal</SubmitButton>

@@ -2,88 +2,107 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * DESIGN TOKENS - the single source of truth for colour.
+ * RGB channels so Tailwind can apply opacity (bg-accent/20).
+ * "A calm study desk at night": canvas < surface < raised, one warm amber accent.
+ */
 @layer base {
   :root {
-    --background: #ffffff;
-    --foreground: #0a0a0a;
-    --card: #ffffff;
-    --card-foreground: #0a0a0a;
-    --popover: #ffffff;
-    --popover-foreground: #0a0a0a;
-    --primary: #171717;
-    --primary-foreground: #ffffff;
-    --secondary: #f5f5f5;
-    --secondary-foreground: #171717;
-    --muted: #f5f5f5;
-    --muted-foreground: #737373;
-    --accent: #f5f5f5;
-    --accent-foreground: #171717;
-    --destructive: #e7000b;
-    --destructive-foreground: #ffffff;
-    --border: #e5e5e5;
-    --input: #e5e5e5;
-    --ring: #a1a1a1;
-    --radius: 0.625rem;
+    --canvas: 14 15 19; /* #0E0F13 */
+    --surface: 22 24 31; /* #16181F */
+    --raised: 29 32 41; /* #1D2029 */
+    --ink: 236 234 228; /* #ECEAE4 */
+    --ink-muted: 154 154 163; /* #9A9AA3 */
+    --accent: 245 184 61; /* #F5B83D */
+    --success: 91 214 138; /* #5BD68A */
+    --warning: 240 138 93; /* #F08A5D */
+    --line: rgba(255, 255, 255, 0.06);
+    --radius: 1rem;
+    color-scheme: dark;
   }
 
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 45 100% 50%; /* Gold for dark mode as well */
-    --accent-foreground: 220 10% 5%; /* Black for dark mode as well */
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
+  html {
+    background: rgb(var(--canvas));
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: rgb(var(--canvas));
+    color: rgb(var(--ink));
+    font-family: var(--font-sans), var(--font-bangla), system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  * {
+    border-color: var(--line);
+  }
+
+  /* Visible keyboard focus everywhere. */
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgb(var(--accent) / 0.3);
+  }
+
+  /* Native controls stay dark (date/time pickers, select popups, scrollbars). */
+  input, textarea, select {
+    color-scheme: dark;
   }
 }
 
-/* Toast Dark Theme Override - High Specificity Rules */
+@layer utilities {
+  .tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+}
+
+/* Toasts use the same surfaces as everything else. */
 @layer components {
-  /* Target the toast root element with high specificity */
   [data-radix-toast-viewport] {
     z-index: 100;
   }
-
-  /* Ensure all toast elements use dark theme colors */
   [data-radix-toast-viewport] [data-state="open"],
   [data-radix-toast-viewport] [data-state="closed"] {
-    background: hsl(var(--background)) !important;
-    color: hsl(var(--foreground)) !important;
-    border-color: hsl(var(--border)) !important;
+    background: rgb(var(--raised)) !important;
+    color: rgb(var(--ink)) !important;
+    border-color: var(--line) !important;
   }
-
-  /* Destructive variant styling */
   [data-radix-toast-viewport] .destructive {
-    background: hsl(var(--destructive)) !important;
-    color: hsl(var(--destructive-foreground)) !important;
-    border-color: hsl(var(--destructive)) !important;
+    background: rgb(var(--warning)) !important;
+    color: rgb(var(--canvas)) !important;
+    border-color: rgb(var(--warning)) !important;
   }
-
-  /* Toast title and description */
   [data-radix-toast-viewport] [data-radix-toast-title],
   [data-radix-toast-viewport] [data-radix-toast-description] {
     color: inherit !important;
   }
-
-  /* Close button styling */
   [data-radix-toast-viewport] button[toast-close] {
-    color: hsl(var(--foreground) / 0.5) !important;
+    color: rgb(var(--ink) / 0.6) !important;
   }
-
   [data-radix-toast-viewport] button[toast-close]:hover {
-    color: hsl(var(--foreground)) !important;
+    color: rgb(var(--ink)) !important;
+  }
+}
+
+/* Respect reduced motion globally (Framer Motion is handled via MotionConfig). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

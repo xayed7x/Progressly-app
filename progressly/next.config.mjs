@@ -28,14 +28,6 @@ const nextConfig = {
       },
     ],
   },
-  async rewrites() {
-    return [
-      {
-        source: '/api/:path*',
-        destination: 'https://progressly-api.onrender.com/api/:path*',
-      },
-    ]
-  },
 };
 
 export default nextConfig;

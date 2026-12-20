@@ -20,9 +20,9 @@ export default function SubmitButton({
     <Button
       type="submit"
       disabled={pending}
-      className="w-full bg-accent1 text-primary hover:bg-accent1/90"
+      size="lg" className="w-full"
     >
-      {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+      {pending && <Loader2 className="animate-spin" />}
       {pending ? pendingText : children}
     </Button>
   );

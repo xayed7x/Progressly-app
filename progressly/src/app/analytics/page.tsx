@@ -1,20 +1,26 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { 
-  Loader2, BarChart3, TrendingUp, Brain, Target, Clock, 
-  Calendar, Zap, Trophy, ArrowLeft, ArrowUp, ArrowDown, Minus, Lightbulb
-} from "lucide-react";
-import { 
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  BarChart, Bar, Cell, Legend
+import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
+import { StatNumber } from "@/components/ui/stat-number";
+import { ProgressBar } from "@/components/ui/progress-bar";
+import { ProgressRing } from "@/components/ui/progress-ring";
+import { Target, TrendingUp, History, Trophy, CheckCircle2, Circle, Flame, LineChart as LineChartIcon } from "lucide-react";
+import {
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar,
 } from "recharts";
 import { getAnalyticsOverview, getTrendsData, getComparisonData, getDailyHistory } from "./actions";
-import { CheckCircle2, XCircle, History } from "lucide-react";
+import { useDashboard } from "@/hooks/useDashboard";
+import { summarizeByCategory } from "@/lib/day-summary";
+import { clampPct, formatMinutes } from "@/lib/format";
+import { DailySummaryChart } from "@/app/dashboard/_components/DailySummaryChart";
+import { HeatmapCalendar } from "@/app/dashboard/_components/HeatmapCalendar";
+import type { PieChartData } from "@/lib/types";
 
 interface OverviewData {
   todayTotal: number;
@@ -62,24 +68,43 @@ interface ChallengeInfo {
   endDate: string;
 }
 
-const formatDuration = (minutes: number) => {
-  const hours = Math.floor(minutes / 60);
-  const mins = minutes % 60;
-  if (hours === 0) return `${mins}m`;
-  if (mins === 0) return `${hours}h`;
-  return `${hours}h ${mins}m`;
-};
+
+// Chart palette: the amber accent on muted neutrals, readable on the dark canvas.
+const ACCENT = "#F5B83D";
+const AXIS = "#9A9AA3";
+const GRID = "rgba(255,255,255,0.06)";
+const TOOLTIP_STYLE = { background: "#1D2029", border: "none", borderRadius: 12, color: "#ECEAE4" } as const;
+
+const formatDuration = formatMinutes;
+
+const CARD = "rounded-3xl bg-surface p-5 shadow-[inset_0_0_0_1px_var(--line)]";
+
+function SectionSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Loading analytics">
+      <div className="grid grid-cols-2 gap-3">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-[92px] rounded-2xl" />
+        ))}
+      </div>
+      <Skeleton className="h-44 rounded-3xl" />
+      <Skeleton className="h-56 rounded-3xl" />
+    </div>
+  );
+}
 
 export default function AnalyticsPage() {
   const [activeTab, setActiveTab] = useState("overview");
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [trends, setTrends] = useState<TrendData[]>([]);
   const [comparison, setComparison] = useState<ComparisonData[]>([]);
   const [dailyHistory, setDailyHistory] = useState<DailyHistoryData[]>([]);
   const [challengeInfo, setChallengeInfo] = useState<ChallengeInfo | null>(null);
-  
-  const router = useRouter();
+
+  // Home's data (SWR cache): challenge, streaks and today's per-subject breakdown.
+  const { data: home } = useDashboard();
 
   useEffect(() => {
     const loadData = async () => {
@@ -91,502 +116,307 @@ export default function AnalyticsPage() {
           getComparisonData(),
           getDailyHistory(),
         ]);
-
-        if (overviewRes.success && overviewRes.data) {
-          setOverview(overviewRes.data);
-        }
-        if (trendsRes.success && trendsRes.data) {
-          setTrends(trendsRes.data);
-        }
-        if (comparisonRes.success && comparisonRes.data) {
-          setComparison(comparisonRes.data);
-        }
+        if (overviewRes.success && overviewRes.data) setOverview(overviewRes.data);
+        if (trendsRes.success && trendsRes.data) setTrends(trendsRes.data);
+        if (comparisonRes.success && comparisonRes.data) setComparison(comparisonRes.data);
         if (historyRes.success && historyRes.data) {
           setDailyHistory(historyRes.data);
-          if (historyRes.challenge) {
-            setChallengeInfo(historyRes.challenge);
-          }
+          if (historyRes.challenge) setChallengeInfo(historyRes.challenge);
         }
+        if (!overviewRes.success) setLoadFailed(true);
       } catch (error) {
         console.error("Error loading analytics:", error);
+        setLoadFailed(true);
       } finally {
         setIsLoading(false);
       }
     };
-
     loadData();
   }, []);
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center">
-        <Loader2 className="animate-spin h-8 w-8 text-accent" />
-      </div>
-    );
-  }
+  const todayBreakdown = useMemo((): PieChartData[] => {
+    if (!home) return [];
+    return summarizeByCategory(home.activities.filter((a) => a.effective_date === home.effective_date)).map((c) => ({
+      id: c.id, name: c.name, color: c.color, duration: c.duration,
+    }));
+  }, [home]);
+
+  const challenge = home?.challenge && home.challenge.state === "active" ? home.challenge : null;
+  const stats = home?.stats ?? null;
+  const topMax = Math.max(1, ...(overview?.topCategories.map((c) => c.duration) ?? [1]));
 
   return (
-    <div className="min-h-screen bg-black text-white pb-24">
-      {/* Background */}
-      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-accent/20 rounded-full blur-[100px]" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-blue-500/20 rounded-full blur-[100px]" />
-      </div>
+    <div className="mx-auto w-full max-w-4xl px-4 pb-8 pt-6 md:px-8 md:pt-10">
+      <header className="mb-5">
+        <h1 className="text-[28px] font-extrabold leading-tight tracking-tight text-ink">Analytics</h1>
+        <p className="mt-1 text-sm text-ink-muted">How your study time adds up.</p>
+      </header>
 
-      <div className="relative z-10 p-4 max-w-4xl mx-auto">
-        {/* Header */}
-        <div className="flex items-center gap-3 mb-6">
-          <Button 
-            variant="ghost" 
-            size="icon" 
-            onClick={() => router.push('/dashboard')}
-            className="text-gray-400 hover:text-white"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-          <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2">
-              <BarChart3 className="h-6 w-6 text-accent" />
-              Analytics
-            </h1>
-            <p className="text-sm text-gray-400">Your productivity insights</p>
-          </div>
-        </div>
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="grid w-full grid-cols-4" aria-label="Analytics sections">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="history">History</TabsTrigger>
+          <TabsTrigger value="trends">Trends</TabsTrigger>
+          <TabsTrigger value="comparison">Targets</TabsTrigger>
+        </TabsList>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4 bg-gray-900/50 h-auto p-1">
-            <TabsTrigger value="overview" className="flex flex-col sm:flex-row items-center gap-1 py-2 text-xs sm:text-sm">
-              <Zap className="h-4 w-4" />
-              <span>Overview</span>
-            </TabsTrigger>
-            <TabsTrigger value="history" className="flex flex-col sm:flex-row items-center gap-1 py-2 text-xs sm:text-sm">
-              <History className="h-4 w-4" />
-              <span>History</span>
-            </TabsTrigger>
-            <TabsTrigger value="trends" className="flex flex-col sm:flex-row items-center gap-1 py-2 text-xs sm:text-sm">
-              <TrendingUp className="h-4 w-4" />
-              <span>Trends</span>
-            </TabsTrigger>
-            <TabsTrigger value="comparison" className="flex flex-col sm:flex-row items-center gap-1 py-2 text-xs sm:text-sm">
-              <Target className="h-4 w-4" />
-              <span>Compare</span>
-            </TabsTrigger>
-          </TabsList>
-
-          {/* ==================== OVERVIEW TAB ==================== */}
-          <TabsContent value="overview" className="space-y-4">
-            {/* Metric Cards */}
-            <div className="grid grid-cols-2 gap-3">
-              <Card className="bg-gray-900/50 backdrop-blur-xl border-gray-800">
-                <CardContent className="p-4">
-                  <div className="flex items-center gap-2 text-gray-400 text-sm mb-1">
-                    <Clock className="h-4 w-4" />
-                    Today
-                  </div>
-                  <p className="text-2xl font-bold text-white">
-                    {formatDuration(overview?.todayTotal || 0)}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    {overview?.activityCount.today || 0} activities
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="bg-gray-900/50 backdrop-blur-xl border-gray-800">
-                <CardContent className="p-4">
-                  <div className="flex items-center gap-2 text-gray-400 text-sm mb-1">
-                    <Calendar className="h-4 w-4" />
-                    This Week
-                  </div>
-                  <p className="text-2xl font-bold text-white">
-                    {formatDuration(overview?.weekTotal || 0)}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    {overview?.activityCount.week || 0} activities
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="bg-gray-900/50 backdrop-blur-xl border-gray-800">
-                <CardContent className="p-4">
-                  <div className="flex items-center gap-2 text-gray-400 text-sm mb-1">
-                    <TrendingUp className="h-4 w-4" />
-                    This Month
-                  </div>
-                  <p className="text-2xl font-bold text-white">
-                    {formatDuration(overview?.monthTotal || 0)}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    {overview?.activityCount.month || 0} activities
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="bg-gray-900/50 backdrop-blur-xl border-gray-800">
-                <CardContent className="p-4">
-                  <div className="flex items-center gap-2 text-gray-400 text-sm mb-1">
-                    <Zap className="h-4 w-4" />
-                    Daily Avg
-                  </div>
-                  <p className="text-2xl font-bold text-accent">
-                    {formatDuration(Math.round(overview?.dailyAverage || 0))}
-                  </p>
-                  <p className="text-xs text-gray-500">per active day</p>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Challenge Progress */}
-            {overview?.challengeProgress && (
-              <Card className="bg-gradient-to-r from-accent/10 to-blue-500/10 backdrop-blur-xl border-gray-800">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <Trophy className="h-8 w-8 text-accent" />
-                      <div>
-                        <p className="font-semibold text-white">{overview.challengeProgress.name}</p>
-                        <p className="text-sm text-gray-400">
-                          Day {overview.challengeProgress.dayNumber} of {overview.challengeProgress.totalDays}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-2xl font-bold text-accent">
-                        {overview.challengeProgress.percentComplete}%
-                      </p>
-                      <p className="text-xs text-gray-400">complete</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Top Categories */}
-            <Card className="bg-gray-900/50 backdrop-blur-xl border-gray-800">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-white text-lg">Top Categories This Week</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {overview?.topCategories.map((cat, idx) => (
-                    <div key={cat.name} className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <span className="text-gray-500 text-sm w-4">{idx + 1}</span>
-                        <span className="text-white">{cat.name}</span>
-                      </div>
-                      <span className="text-gray-400">{formatDuration(cat.duration)}</span>
-                    </div>
-                  ))}
-                  {(!overview?.topCategories || overview.topCategories.length === 0) && (
-                    <p className="text-gray-500 text-center py-4">No data yet</p>
-                  )}
-                </div>
-              </CardContent>
+        {/* ==================== OVERVIEW ==================== */}
+        <TabsContent value="overview" className="space-y-4">
+          {isLoading ? (
+            <SectionSkeleton />
+          ) : loadFailed && !overview ? (
+            <Card className="rounded-3xl">
+              <EmptyState
+                title="Couldn't load your analytics"
+                description="Check your connection and try again."
+                action={<Button onClick={() => window.location.reload()}>Reload</Button>}
+              />
             </Card>
-          </TabsContent>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { label: "Today", value: formatDuration(overview?.todayTotal || 0), sub: `${overview?.activityCount.today || 0} sessions`, accent: true },
+                  { label: "This week", value: formatDuration(overview?.weekTotal || 0), sub: `${overview?.activityCount.week || 0} sessions` },
+                  { label: "This month", value: formatDuration(overview?.monthTotal || 0), sub: `${overview?.activityCount.month || 0} sessions` },
+                  { label: "Daily average", value: formatDuration(Math.round(overview?.dailyAverage || 0)), sub: "per active day" },
+                ].map((m) => (
+                  <Card key={m.label} className="p-4">
+                    <p className="text-sm text-ink-muted">{m.label}</p>
+                    <StatNumber size="md" value={m.value} accent={m.accent} className="mt-1" />
+                    <p className="mt-1 text-xs text-ink-muted">{m.sub}</p>
+                  </Card>
+                ))}
+              </div>
 
-          {/* ==================== TRENDS TAB ==================== */}
-          <TabsContent value="trends" className="space-y-4">
-            <Card className="bg-gray-900/50 backdrop-blur-xl border-gray-800">
-              <CardHeader>
-                <CardTitle className="text-white">Daily Activity (Last 30 Days)</CardTitle>
-                <CardDescription className="text-gray-400">
-                  Total minutes tracked per day
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {trends.length > 0 ? (
-                  <ResponsiveContainer width="100%" height={300}>
-                    <LineChart data={trends}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#333" />
-                      <XAxis 
-                        dataKey="date" 
-                        stroke="#666"
-                        tick={{ fill: '#999', fontSize: 10 }}
-                        tickFormatter={(value) => {
-                          const date = new Date(value);
-                          return `${date.getMonth() + 1}/${date.getDate()}`;
-                        }}
-                      />
-                      <YAxis 
-                        stroke="#666"
-                        tick={{ fill: '#999', fontSize: 10 }}
-                        tickFormatter={(value) => `${Math.round(value / 60)}h`}
-                      />
-                      <Tooltip 
-                        contentStyle={{ 
-                          backgroundColor: '#1a1a1a',
-                          border: '1px solid #333',
-                          borderRadius: '8px'
-                        }}
-                        labelStyle={{ color: '#fff' }}
-                        formatter={(value) => [formatDuration(value as number), 'Total']}
-                        labelFormatter={(label) => new Date(label).toLocaleDateString()}
-                      />
-                      <Line 
-                        type="monotone" 
-                        dataKey="total" 
-                        stroke="#f5c542" 
-                        strokeWidth={2}
-                        dot={{ fill: '#f5c542', strokeWidth: 0, r: 3 }}
-                        activeDot={{ r: 6, fill: '#f5c542' }}
-                      />
-                    </LineChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="h-[300px] flex items-center justify-center text-gray-500">
-                    No trend data available
+              {/* Challenge: progress rings + quick stats (moved off Home) */}
+              {challenge ? (
+                <section className={CARD} aria-labelledby="sprint-heading">
+                  <div className="flex items-baseline justify-between">
+                    <h2 id="sprint-heading" className="text-lg font-bold text-ink">{challenge.name}</h2>
+                    <p className="tnum text-sm text-ink-muted">
+                      Day <span className="font-bold text-accent">{challenge.progress.dayNumber}</span> of {challenge.duration_days}
+                    </p>
                   </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Weekly Summary */}
-            <Card className="bg-gray-900/50 backdrop-blur-xl border-gray-800">
-              <CardHeader>
-                <CardTitle className="text-white">Weekly Comparison</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {trends.length >= 7 ? (
-                  <ResponsiveContainer width="100%" height={200}>
-                    <BarChart data={trends.slice(-7)}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#333" />
-                      <XAxis 
-                        dataKey="date" 
-                        stroke="#666"
-                        tick={{ fill: '#999', fontSize: 10 }}
-                        tickFormatter={(value) => {
-                          const date = new Date(value);
-                          return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][date.getDay()];
-                        }}
-                      />
-                      <YAxis 
-                        stroke="#666"
-                        tick={{ fill: '#999', fontSize: 10 }}
-                        tickFormatter={(value) => `${Math.round(value / 60)}h`}
-                      />
-                      <Tooltip 
-                        contentStyle={{ 
-                          backgroundColor: '#1a1a1a',
-                          border: '1px solid #333',
-                          borderRadius: '8px'
-                        }}
-                        formatter={(value) => [formatDuration(value as number), 'Total']}
-                      />
-                      <Bar dataKey="total" fill="#f5c542" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="h-[200px] flex items-center justify-center text-gray-500">
-                    Need at least 7 days of data
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          {/* ==================== HISTORY TAB ==================== */}
-          <TabsContent value="history" className="space-y-4">
-            {/* Challenge Header */}
-            {challengeInfo && (
-              <Card className="bg-gray-900/50 backdrop-blur-xl border-gray-800">
-                <CardContent className="py-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-accent/10 rounded-lg">
-                        <Trophy className="h-5 w-5 text-accent" />
-                      </div>
-                      <div>
-                        <p className="font-medium text-white">{challengeInfo.name}</p>
-                        <p className="text-sm text-gray-400">
-                          Day {dailyHistory.length > 0 ? dailyHistory[0].dayNumber : 1} of {challengeInfo.totalDays}
-                        </p>
-                      </div>
+                  <ProgressBar className="mt-3" value={challenge.progress.percentComplete} label="Sprint progress" />
+                  <div className="mt-5 grid grid-cols-2 gap-4">
+                    <div className="flex flex-col items-center gap-2">
+                      <ProgressRing value={stats?.cumulative_consistency_rate ?? 0} size={92} stroke={9} label="Consistency">
+                        <span className="tnum text-lg font-extrabold">{clampPct(stats?.cumulative_consistency_rate)}%</span>
+                      </ProgressRing>
+                      <span className="text-sm text-ink-muted">Consistency</span>
                     </div>
-                    <div className="text-right">
-                      <p className="text-2xl font-bold text-accent">
-                        {dailyHistory.length > 0 ? Math.round(dailyHistory.filter(d => d.overallCompletion >= 70).length / dailyHistory.length * 100) : 0}%
-                      </p>
-                      <p className="text-xs text-gray-400">Success Rate</p>
+                    <div className="flex flex-col items-center gap-2">
+                      <ProgressRing value={stats?.cumulative_diligence_rate ?? 0} size={92} stroke={9} arcClassName="stroke-ink-muted" label="Diligence">
+                        <span className="tnum text-lg font-extrabold">{clampPct(stats?.cumulative_diligence_rate)}%</span>
+                      </ProgressRing>
+                      <span className="text-sm text-ink-muted">Diligence</span>
                     </div>
                   </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Daily History Cards - Scrollable */}
-            <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-2">
-              {dailyHistory.length > 0 ? (
-                dailyHistory.map((day) => {
-                  const completionColor = day.overallCompletion >= 100 
-                    ? 'text-green-400 bg-green-500/10' 
-                    : day.overallCompletion >= 70 
-                      ? 'text-accent bg-accent/10' 
-                      : day.overallCompletion > 0 
-                        ? 'text-orange-400 bg-orange-500/10' 
-                        : 'text-gray-400 bg-gray-800/50';
-                  
-                  return (
-                    <Card key={day.date} className="bg-gray-900/50 backdrop-blur-xl border-gray-800">
-                      <CardContent className="py-4">
-                        {/* Header: Date & Percentage */}
-                        <div className="flex items-center justify-between mb-3">
-                          <div className="flex items-center gap-3">
-                            <div className={`p-2 rounded-lg ${completionColor}`}>
-                              <Calendar className="h-4 w-4" />
-                            </div>
-                            <div>
-                              <p className="font-medium text-white">
-                                {new Date(day.date).toLocaleDateString('en-US', { 
-                                  weekday: 'short', 
-                                  month: 'short', 
-                                  day: 'numeric' 
-                                })}
-                              </p>
-                              <p className="text-xs text-gray-500">Day {day.dayNumber}</p>
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <p className={`text-2xl font-bold ${day.overallCompletion >= 70 ? 'text-accent' : day.overallCompletion > 0 ? 'text-orange-400' : 'text-gray-500'}`}>
-                              {day.overallCompletion}%
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Progress Bar */}
-                        <div className="w-full h-2 bg-gray-800 rounded-full mb-3 overflow-hidden">
-                          <div 
-                            className={`h-full rounded-full transition-all duration-300 ${
-                              day.overallCompletion >= 100 
-                                ? 'bg-green-500' 
-                                : day.overallCompletion >= 70 
-                                  ? 'bg-accent' 
-                                  : day.overallCompletion > 0 
-                                    ? 'bg-orange-500' 
-                                    : 'bg-gray-700'
-                            }`}
-                            style={{ width: `${Math.min(day.overallCompletion, 100)}%` }}
-                          />
-                        </div>
-
-                        {/* Commitments Breakdown */}
-                        <div className="space-y-2">
-                          {day.commitmentDetails.map((comm, idx) => (
-                            <div 
-                              key={idx} 
-                              className="flex items-center justify-between text-sm py-1 border-t border-gray-800 first:border-0 first:pt-0"
-                            >
-                              <div className="flex items-center gap-2">
-                                {comm.isComplete ? (
-                                  <CheckCircle2 className="h-4 w-4 text-green-500" />
-                                ) : (
-                                  <XCircle className="h-4 w-4 text-gray-500" />
-                                )}
-                                <span className="text-gray-300">{comm.habit}</span>
-                              </div>
-                              <span className={`${comm.isComplete ? 'text-green-400' : 'text-gray-500'}`}>
-                                {comm.achieved} / {comm.target} {comm.unit}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })
+                  <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-line pt-4">
+                    <div><dt className="flex items-center gap-1 text-xs text-ink-muted"><Flame className="h-3.5 w-3.5 text-accent" aria-hidden="true" />Streak</dt><dd className="tnum mt-1 text-xl font-extrabold">{stats?.current_streak ?? 0}<span className="ml-0.5 text-sm font-semibold text-ink-muted">d</span></dd></div>
+                    <div><dt className="text-xs text-ink-muted">Best streak</dt><dd className="tnum mt-1 text-xl font-extrabold">{stats?.longest_streak ?? 0}<span className="ml-0.5 text-sm font-semibold text-ink-muted">d</span></dd></div>
+                    <div><dt className="text-xs text-ink-muted">Days left</dt><dd className="tnum mt-1 text-xl font-extrabold">{challenge.progress.daysRemaining}</dd></div>
+                  </dl>
+                </section>
               ) : (
-                <Card className="bg-gray-900/50 backdrop-blur-xl border-gray-800">
-                  <CardContent className="py-12 text-center">
-                    <History className="h-12 w-12 text-gray-600 mx-auto mb-4" />
-                    <p className="text-gray-400">No challenge history yet</p>
-                    <p className="text-sm text-gray-500 mt-1">Start a challenge to track your daily progress</p>
-                    <Button 
-                      className="mt-4" 
-                      onClick={() => router.push('/dashboard')}
-                    >
-                      Go to Dashboard
-                    </Button>
-                  </CardContent>
+                <Card className="rounded-3xl">
+                  <EmptyState
+                    icon={<Trophy aria-hidden="true" />}
+                    title="No 100-day sprint running"
+                    description="Start one to see consistency, streaks and your daily plan here."
+                    action={<Button asChild><Link href="/dashboard">Start a sprint</Link></Button>}
+                  />
                 </Card>
               )}
-            </div>
-          </TabsContent>
 
-          {/* ==================== COMPARISON TAB ==================== */}
-          <TabsContent value="comparison" className="space-y-4">
-            <Card className="bg-gray-900/50 backdrop-blur-xl border-gray-800">
-              <CardHeader>
-                <CardTitle className="text-white">Target vs Actual</CardTitle>
-                <CardDescription className="text-gray-400">
-                  Daily average this week compared to your targets
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {comparison.length > 0 ? (
-                  <div className="space-y-4">
-                    {comparison.map((item) => {
-                      const isOver = item.percentage > 100;
-                      const isUnder = item.percentage < 80;
-                      const StatusIcon = isOver ? ArrowUp : isUnder ? ArrowDown : Minus;
-                      const statusColor = isOver ? 'text-green-400' : isUnder ? 'text-red-400' : 'text-gray-400';
+              <DailySummaryChart data={todayBreakdown} />
 
-                      return (
-                        <div key={item.category} className="bg-black/30 p-4 rounded-xl border border-gray-800">
-                          <div className="flex items-center justify-between mb-2">
-                            <div className="flex items-center gap-3">
-                              <div 
-                                className="w-3 h-3 rounded-full" 
-                                style={{ backgroundColor: item.color }}
-                              />
-                              <span className="font-medium text-white">{item.category}</span>
-                            </div>
-                            <div className={`flex items-center gap-1 ${statusColor}`}>
-                              <StatusIcon className="h-4 w-4" />
-                              <span className="text-sm font-semibold">{item.percentage}%</span>
-                            </div>
-                          </div>
-                          
-                          {/* Progress bar */}
-                          <div className="relative h-3 bg-gray-800 rounded-full overflow-hidden mb-2">
-                            <div 
-                              className="absolute h-full bg-gray-600 rounded-full"
-                              style={{ width: '100%' }}
-                            />
-                            <div 
-                              className="absolute h-full rounded-full transition-all"
-                              style={{ 
-                                width: `${Math.min(item.percentage, 100)}%`,
-                                backgroundColor: item.color
-                              }}
-                            />
-                          </div>
-                          
-                          <div className="flex justify-between text-xs text-gray-400">
-                            <span>Actual: {item.actual}h/day</span>
-                            <span>Target: {item.target}h/day</span>
-                          </div>
+              <section className={CARD} aria-labelledby="top-heading">
+                <h2 id="top-heading" className="mb-4 text-lg font-bold text-ink">Top subjects this week</h2>
+                {overview && overview.topCategories.length > 0 ? (
+                  <ul className="space-y-4">
+                    {overview.topCategories.map((cat, idx) => (
+                      <li key={cat.name}>
+                        <div className="mb-1.5 flex items-center justify-between text-sm">
+                          <span className="font-medium text-ink">{cat.name}</span>
+                          <span className="tnum text-ink-muted">{formatDuration(cat.duration)}</span>
                         </div>
-                      );
-                    })}
+                        <ProgressBar value={(cat.duration / topMax) * 100} barClassName={idx === 0 ? "bg-accent" : "bg-white/35"} label={cat.name} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <EmptyState
+                    title="Nothing tracked this week"
+                    description="Time you log on Home will rank here."
+                    action={<Button variant="secondary" asChild><Link href="/dashboard">Start studying</Link></Button>}
+                  />
+                )}
+              </section>
+            </>
+          )}
+        </TabsContent>
+
+        {/* ==================== TRENDS ==================== */}
+        <TabsContent value="trends" className="space-y-4">
+          {isLoading ? (
+            <div className="space-y-4" aria-busy="true"><Skeleton className="h-[360px] rounded-3xl" /><Skeleton className="h-[260px] rounded-3xl" /></div>
+          ) : (
+            <>
+              <section className={CARD} aria-labelledby="trend-heading">
+                <h2 id="trend-heading" className="text-lg font-bold text-ink">Last 30 days</h2>
+                <p className="mb-4 text-sm text-ink-muted">Hours tracked per day</p>
+                {trends.length > 0 ? (
+                  <div className="h-[260px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={trends} margin={{ left: -16, right: 8, top: 8 }}>
+                        <CartesianGrid stroke={GRID} vertical={false} />
+                        <XAxis dataKey="date" stroke="none" tick={{ fill: AXIS, fontSize: 11 }} minTickGap={24}
+                          tickFormatter={(v) => { const d = new Date(v); return `${d.getMonth() + 1}/${d.getDate()}`; }} />
+                        <YAxis stroke="none" tick={{ fill: AXIS, fontSize: 11 }} tickFormatter={(v) => `${Math.round(v / 60)}h`} />
+                        <Tooltip contentStyle={TOOLTIP_STYLE} labelStyle={{ color: "#ECEAE4" }} itemStyle={{ color: ACCENT }}
+                          formatter={(v) => [formatDuration(v as number), "Total"]} labelFormatter={(l) => new Date(l).toLocaleDateString()} />
+                        <Line type="monotone" dataKey="total" stroke={ACCENT} strokeWidth={2.5} dot={false} activeDot={{ r: 5, fill: ACCENT }} />
+                      </LineChart>
+                    </ResponsiveContainer>
                   </div>
                 ) : (
-                  <div className="py-12 text-center text-gray-500">
-                    <Target className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                    <p>No targets set yet</p>
-                    <Button 
-                      variant="outline" 
-                      className="mt-4"
-                      onClick={() => router.push('/settings?tab=goals')}
-                    >
-                      Set Daily Targets
-                    </Button>
-                  </div>
+                  <EmptyState icon={<LineChartIcon aria-hidden="true" />} title="No trend yet" description="After a few days of tracking, your 30-day line appears here." action={<Button variant="secondary" asChild><Link href="/dashboard">Start studying</Link></Button>} />
                 )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
-      </div>
+              </section>
+
+              <section className={CARD} aria-labelledby="week-heading">
+                <h2 id="week-heading" className="mb-4 text-lg font-bold text-ink">Last 7 days</h2>
+                {trends.length >= 7 ? (
+                  <div className="h-[200px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={trends.slice(-7)} margin={{ left: -16, right: 8, top: 8 }}>
+                        <CartesianGrid stroke={GRID} vertical={false} />
+                        <XAxis dataKey="date" stroke="none" tick={{ fill: AXIS, fontSize: 11 }} tickFormatter={(v) => ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][new Date(v).getDay()]} />
+                        <YAxis stroke="none" tick={{ fill: AXIS, fontSize: 11 }} tickFormatter={(v) => `${Math.round(v / 60)}h`} />
+                        <Tooltip cursor={{ fill: "rgba(255,255,255,0.04)" }} contentStyle={TOOLTIP_STYLE} itemStyle={{ color: ACCENT }} formatter={(v) => [formatDuration(v as number), "Total"]} />
+                        <Bar dataKey="total" fill={ACCENT} radius={[6, 6, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                ) : (
+                  <EmptyState title="Needs a full week" description={`You have ${trends.length} of 7 days tracked. Keep logging and this chart fills in.`} />
+                )}
+              </section>
+            </>
+          )}
+        </TabsContent>
+
+        {/* ==================== HISTORY ==================== */}
+        <TabsContent value="history" className="space-y-4">
+          {isLoading ? (
+            <div className="space-y-3" aria-busy="true"><Skeleton className="h-24 rounded-3xl" /><Skeleton className="h-32 rounded-2xl" /><Skeleton className="h-32 rounded-2xl" /></div>
+          ) : (
+            <>
+              {challenge && (
+                <section className={CARD} aria-labelledby="cal-heading">
+                  <h2 id="cal-heading" className="mb-4 text-lg font-bold text-ink">Challenge calendar</h2>
+                  <HeatmapCalendar challengeId={challenge.id} startDate={challenge.start_date} endDate={challenge.end_date} currentDay={challenge.progress.dayNumber} today={home?.today ?? challenge.start_date} />
+                </section>
+              )}
+
+              {challengeInfo && dailyHistory.length > 0 && (
+                <Card className="flex items-center justify-between p-5">
+                  <div>
+                    <p className="font-bold text-ink">{challengeInfo.name}</p>
+                    <p className="text-sm text-ink-muted">Days at 70% or more</p>
+                  </div>
+                  <StatNumber size="lg" accent unit="%" value={Math.round((dailyHistory.filter((d) => d.overallCompletion >= 70).length / dailyHistory.length) * 100)} />
+                </Card>
+              )}
+
+              {dailyHistory.length > 0 ? (
+                <ul className="space-y-3">
+                  {dailyHistory.map((day) => {
+                    const pct = clampPct(day.overallCompletion);
+                    return (
+                      <li key={day.date}>
+                        <Card className="p-4">
+                          <div className="mb-3 flex items-center justify-between">
+                            <div>
+                              <p className="font-semibold text-ink">{new Date(day.date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</p>
+                              <p className="text-xs text-ink-muted">Day {day.dayNumber}</p>
+                            </div>
+                            <p className={`tnum text-2xl font-extrabold ${pct >= 70 ? "text-accent" : "text-ink-muted"}`}>{pct}%</p>
+                          </div>
+                          <ProgressBar value={pct} barClassName={pct >= 100 ? "bg-success" : pct >= 70 ? "bg-accent" : "bg-white/35"} label={`Day ${day.dayNumber} completion`} />
+                          {day.commitmentDetails.length > 0 && (
+                            <ul className="mt-3 space-y-1.5">
+                              {day.commitmentDetails.map((c, idx) => (
+                                <li key={idx} className="flex items-center justify-between text-sm">
+                                  <span className="flex items-center gap-2 text-ink">
+                                    {c.isComplete ? <CheckCircle2 className="h-4 w-4 text-success" aria-label="Done" /> : <Circle className="h-4 w-4 text-ink-muted" aria-label="Not done" />}
+                                    {c.habit}
+                                  </span>
+                                  <span className="tnum text-ink-muted">{c.achieved} / {c.target} {c.unit}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </Card>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <Card className="rounded-3xl">
+                  <EmptyState
+                    icon={<History aria-hidden="true" />}
+                    title="No days to look back on yet"
+                    description="Start a 100-day sprint and each day's result is kept here."
+                    action={<Button asChild><Link href="/dashboard">Go to Home</Link></Button>}
+                  />
+                </Card>
+              )}
+            </>
+          )}
+        </TabsContent>
+
+        {/* ==================== TARGETS ==================== */}
+        <TabsContent value="comparison" className="space-y-4">
+          {isLoading ? (
+            <Skeleton className="h-72 rounded-3xl" />
+          ) : (
+            <section className={CARD} aria-labelledby="target-heading">
+              <h2 id="target-heading" className="text-lg font-bold text-ink">Target vs actual</h2>
+              <p className="mb-4 text-sm text-ink-muted">This week's daily average against your targets</p>
+              {comparison.length > 0 ? (
+                <ul className="space-y-5">
+                  {comparison.map((item) => {
+                    const pct = clampPct(item.percentage);
+                    return (
+                      <li key={item.category}>
+                        <div className="mb-1.5 flex items-center justify-between">
+                          <span className="font-medium text-ink">{item.category}</span>
+                          <span className={`tnum text-sm font-bold ${pct >= 100 ? "text-success" : "text-ink"}`}>{pct}%</span>
+                        </div>
+                        <ProgressBar value={pct} barClassName={pct >= 100 ? "bg-success" : "bg-accent"} label={item.category} />
+                        <div className="tnum mt-1.5 flex justify-between text-xs text-ink-muted">
+                          <span>Actual {item.actual}h/day</span>
+                          <span>Target {item.target}h/day</span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <EmptyState
+                  icon={<Target aria-hidden="true" />}
+                  title="No daily targets yet"
+                  description="Set how long you want to study each day and you'll see how close you get."
+                  action={<Button asChild><Link href="/settings#targets">Set daily targets</Link></Button>}
+                />
+              )}
+            </section>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

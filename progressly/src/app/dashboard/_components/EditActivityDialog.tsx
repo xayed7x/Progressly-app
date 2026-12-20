@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { getSupabaseBrowserClient } from "@/lib/supabase-client";
 import { updateActivity } from "@/lib/apiClient";
 import { useCategories } from "@/hooks/useCategories";
 
@@ -24,7 +23,6 @@ export function EditActivityDialog({
   onClose,
   onActivityUpdated,
 }: EditActivityDialogProps) {
-  const supabase = getSupabaseBrowserClient();
   const { data: categories } = useCategories();
   
   // Form state - initialize with activity data
@@ -52,16 +50,12 @@ export function EditActivityDialog({
     setIsSubmitting(true);
     
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
-      if (!token) throw new Error("No authentication token");
-
       await updateActivity(Number(activity.id), {
         activity_name: activityName.trim(),
         start_time: startTime,
         end_time: endTime,
         category_id: parseInt(categoryId),
-      }, token);
+      });
 
       onActivityUpdated(); // Trigger SWR refresh
       onClose();
@@ -74,7 +68,7 @@ export function EditActivityDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[425px] bg-secondary text-textDark border border-border">
+      <DialogContent className="sm:max-w-[425px] bg-secondary text-ink border border-border">
         <DialogHeader>
           <DialogTitle>Edit Activity</DialogTitle>
         </DialogHeader>
@@ -87,7 +81,7 @@ export function EditActivityDialog({
               value={activityName}
               onChange={(e) => setActivityName(e.target.value)}
               placeholder="What did you do?"
-              className="bg-white"
+              className="bg-raised"
               required
             />
           </div>
@@ -100,7 +94,7 @@ export function EditActivityDialog({
                 type="time"
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="bg-white"
+                className="bg-raised"
                 required
               />
             </div>
@@ -111,7 +105,7 @@ export function EditActivityDialog({
                 type="time"
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="bg-white"
+                className="bg-raised"
                 required
               />
             </div>
@@ -120,7 +114,7 @@ export function EditActivityDialog({
           <div className="space-y-2">
             <Label htmlFor="category">Category</Label>
             <Select value={categoryId} onValueChange={setCategoryId} required>
-              <SelectTrigger className="w-full bg-white">
+              <SelectTrigger className="w-full bg-raised">
                 <SelectValue placeholder="Select a category" />
               </SelectTrigger>
               <SelectContent>
