@@ -1,7 +1,7 @@
 'use client';
 
 import type { Metadata } from "next";
-import { manrope, anekBangla } from "./fonts";
+import { manrope, hindSiliguri } from "./fonts";
 import "./globals.css";
 import Providers from "./Providers";
 import { useEffect } from 'react';
@@ -29,7 +29,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`dark ${manrope.variable} ${anekBangla.variable}`}
+      className={`dark ${manrope.variable} ${hindSiliguri.variable}`}
       suppressHydrationWarning
     >
       <head>
