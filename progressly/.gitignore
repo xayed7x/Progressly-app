@@ -22,7 +22,6 @@ next-env.d.ts
 .vercel/
 
 # npm package manager cache
-package-lock.json
 
 # Logs
 *.log

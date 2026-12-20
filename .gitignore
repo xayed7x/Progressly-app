@@ -57,3 +57,6 @@ venv/
 
 # generated files
 /progressly/public/sw.js
+
+# local design review screenshots
+design-screenshots/
