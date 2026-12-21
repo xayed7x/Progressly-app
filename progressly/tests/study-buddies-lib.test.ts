@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildShareLinks, parseInviteInput, toBuddySummary } from '@/lib/buddies';
+import { buildShareLinks, parseInviteInput, safeNextPath, toBuddySummary } from '@/lib/buddies';
 import { hoursToMinutes, isStudyCategory, normalizeSubjects, studiedMinutes } from '@/lib/study';
 import { activityMatchesCommitment, computeDayProgress } from '@/lib/challenge/commitments';
 import { quickSetupSchema, studyPlanCommitment } from '@/server/study';
@@ -49,6 +49,17 @@ describe('invite input', () => {
     expect(l.whatsapp.startsWith('https://wa.me/?text=')).toBe(true);
     expect(decodeURIComponent(l.whatsapp)).toContain('Day 12 - 6h 30m studied');
     expect(l.facebook).toContain(encodeURIComponent('https://x.app/invite/ABC234'));
+  });
+});
+
+describe('post-login redirect', () => {
+  it('only allows invite pages (no open redirect)', () => {
+    expect(safeNextPath(encodeURIComponent('/invite/ABC234'))).toBe('/invite/ABC234');
+    expect(safeNextPath('https://evil.example')).toBeNull();
+    expect(safeNextPath('//evil.example')).toBeNull();
+    expect(safeNextPath('/dashboard')).toBeNull();
+    expect(safeNextPath('/invite/ABC234/../../x')).toBeNull();
+    expect(safeNextPath(undefined)).toBeNull();
   });
 });
 

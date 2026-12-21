@@ -56,3 +56,15 @@ export function buildShareLinks(inviteUrl: string, dayNumber: number | null, stu
     facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(inviteUrl)}`,
   };
 }
+
+/** Only same-site invite links may be used as a post-login destination (no open redirect). */
+export function safeNextPath(value: string | undefined): string | null {
+  if (!value) return null;
+  let path: string;
+  try {
+    path = decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+  return /^\/invite\/[A-Za-z0-9]{6}$/.test(path) ? path : null;
+}
