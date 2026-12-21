@@ -55,9 +55,9 @@ interface TimeGap {
 
 const MOODS: { value: MoodType; label: string; icon: React.ReactNode }[] = [
   { value: 'great', label: 'Great', icon: <Smile className="w-6 h-6 text-success" /> },
-  { value: 'good', label: 'Good', icon: <Smile className="w-6 h-6 text-lime-500" /> },
+  { value: 'good', label: 'Good', icon: <Smile className="w-6 h-6 text-success" /> },
   { value: 'okay', label: 'Okay', icon: <Meh className="w-6 h-6 text-accent" /> },
-  { value: 'bad', label: 'Bad', icon: <Frown className="w-6 h-6 text-orange-500" /> },
+  { value: 'bad', label: 'Bad', icon: <Frown className="w-6 h-6 text-warning" /> },
   { value: 'terrible', label: 'Terrible', icon: <Frown className="w-6 h-6 text-warning" /> },
 ];
 
@@ -77,6 +77,7 @@ export function EndOfDaySummary({
   const [notes, setNotes] = useState('');
   const [timeGaps, setTimeGaps] = useState<TimeGap[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Shared helper: capped at duration_days, never "day 104 of 100".
   const dayNumber = challengeDayNumber(challenge, date);
@@ -150,6 +151,7 @@ export function EndOfDaySummary({
 
   const handleSubmit = async () => {
     setIsSubmitting(true);
+    setSubmitError(null);
     try {
 
       // TODO: Create activities for filled gaps
@@ -172,6 +174,7 @@ export function EndOfDaySummary({
       onClose();
     } catch (error) {
       console.error('Error completing day:', error);
+      setSubmitError('Could not save your review. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -188,21 +191,21 @@ export function EndOfDaySummary({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-xl">
-            End of Day Review — Day {dayNumber}/{challenge.duration_days}
+          <DialogTitle className="text-xl font-extrabold">
+            Day review — Day {dayNumber}/{challenge.duration_days}
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6 py-4">
           {/* Today's Summary */}
           <div>
-            <h3 className="font-medium mb-3 flex items-center gap-2">
+            <h3 className="mb-3 flex items-center gap-2 font-bold text-ink">
               <Clock className="w-4 h-4" />
-              Today's Activities ({formatDuration(totalLogged)} logged)
+              Today's sessions ({formatDuration(totalLogged)} logged)
             </h3>
             <div className="space-y-2 max-h-40 overflow-y-auto">
               {activities.length === 0 ? (
-                <p className="text-muted-foreground text-sm py-4 text-center">
+                <p className="py-4 text-center text-sm text-ink-muted">
                   No activities logged today
                 </p>
               ) : (
@@ -210,10 +213,10 @@ export function EndOfDaySummary({
                   <div key={idx} className="flex items-center gap-3 text-sm">
                     <Check className="w-4 h-4 text-success" />
                     <span className="font-medium">{activity.activity_name}</span>
-                    <span className="text-muted-foreground">
+                    <span className="text-ink-muted">
                       {activity.start_time.slice(0, 5)} - {activity.end_time.slice(0, 5)}
                     </span>
-                    <span className="px-2 py-0.5 bg-muted rounded text-xs">
+                    <span className="rounded-md bg-raised px-2 py-0.5 text-xs text-ink-muted">
                       {activity.category?.name || 'Uncategorized'}
                     </span>
                   </div>
@@ -225,13 +228,13 @@ export function EndOfDaySummary({
           {/* Missing Time Gaps */}
           {timeGaps.filter(g => !g.filled).length > 0 && (
             <div>
-              <h3 className="font-medium mb-3 flex items-center gap-2 text-orange-600">
+              <h3 className="mb-3 flex items-center gap-2 font-bold text-warning">
                 <AlertTriangle className="w-4 h-4" />
                 Missing Time ({timeGaps.filter(g => !g.filled).length} gaps)
               </h3>
               <div className="space-y-3">
                 {timeGaps.filter(g => !g.filled).map((gap) => (
-                  <Card key={gap.id} className="border-orange-200">
+                  <Card key={gap.id} className="border-0 bg-surface shadow-[inset_0_0_0_1px_var(--line)]">
                     <CardContent className="py-3">
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-sm">
@@ -242,9 +245,9 @@ export function EndOfDaySummary({
                         {QUICK_FILL_OPTIONS.map(category => (
                           <Button
                             key={category}
-                            variant="outline"
+                            variant="secondary"
                             size="sm"
-                            className="text-xs h-7"
+                            className="h-9 text-xs"
                             onClick={() => handleQuickFill(gap.id, category)}
                           >
                             {category}
@@ -260,7 +263,7 @@ export function EndOfDaySummary({
 
           {/* Commitment Status */}
           <div>
-            <h3 className="font-medium mb-3">Today's Goal Status</h3>
+            <h3 className="mb-3 font-bold text-ink">Today's Goal Status</h3>
             <div className="space-y-2">
               {challenge.commitments.map((commitment) => {
                 const status = dayProgress.statuses[commitment.id];
@@ -271,7 +274,7 @@ export function EndOfDaySummary({
                 return (
                   <div key={commitment.id} className="flex items-center justify-between text-sm">
                     <span>{commitment.habit}</span>
-                    <span className={`flex items-center gap-1 ${isComplete ? 'text-green-600' : 'text-orange-600'}`}>
+                    <span className={`flex items-center gap-1 ${isComplete ? 'text-success' : 'text-warning'}`}>
                       {commitment.target === 'complete'
                         ? (isComplete ? '✓ Complete' : '○ Not done')
                         : `${actual}/${commitment.target} ${commitment.unit ?? 'hours'}`}
@@ -285,17 +288,17 @@ export function EndOfDaySummary({
 
           {/* Mood Selector */}
           <div>
-            <h3 className="font-medium mb-3">How was today?</h3>
+            <h3 className="mb-3 font-bold text-ink">How was today?</h3>
             <div className="flex gap-2">
               {MOODS.map((m) => (
                 <button
                   key={m.value}
                   onClick={() => setMood(m.value)}
                   className={`
-                    flex flex-col items-center p-3 rounded-lg border-2 transition-all
+                    flex min-h-[64px] flex-1 flex-col items-center justify-center rounded-xl border-2 p-2 transition-colors
                     ${mood === m.value 
-                      ? 'border-primary bg-primary/10' 
-                      : 'border-transparent bg-muted/50 hover:bg-muted'
+                      ? 'border-accent bg-accent/10' 
+                      : 'border-transparent bg-surface hover:bg-raised'
                     }
                   `}
                 >
@@ -308,17 +311,17 @@ export function EndOfDaySummary({
 
           {/* Energy Level */}
           <div>
-            <h3 className="font-medium mb-3">Energy Level: {energyLevel}/5</h3>
+            <h3 className="mb-3 font-bold text-ink">Energy Level: {energyLevel}/5</h3>
             <div className="flex gap-2">
               {[1, 2, 3, 4, 5].map((level) => (
                 <button
                   key={level}
                   onClick={() => setEnergyLevel(level)}
                   className={`
-                    flex-1 h-8 rounded transition-all
+                    h-10 flex-1 rounded-lg transition-colors
                     ${energyLevel >= level 
-                      ? 'bg-yellow-400' 
-                      : 'bg-muted hover:bg-muted-foreground/20'
+                      ? 'bg-accent' 
+                      : 'bg-surface hover:bg-raised'
                     }
                   `}
                 />
@@ -328,25 +331,31 @@ export function EndOfDaySummary({
 
           {/* Notes */}
           <div>
-            <h3 className="font-medium mb-2">Notes (optional)</h3>
+            <h3 className="mb-2 font-bold text-ink">Notes (optional)</h3>
             <Textarea
               placeholder="Any reflections on today..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="h-24"
+              className="h-24 bg-surface"
             />
           </div>
         </div>
 
+        {submitError && (
+          <p role="alert" className="rounded-xl bg-warning/10 px-4 py-3 text-sm text-warning">
+            {submitError}
+          </p>
+        )}
+
         {/* Actions */}
-        <div className="flex gap-3 pt-4 border-t">
-          <Button variant="outline" onClick={onClose} className="flex-1">
+        <div className="flex gap-3 border-t pt-4">
+          <Button variant="secondary" onClick={onClose} className="flex-1">
             Continue Later
           </Button>
           <Button 
             onClick={handleSubmit} 
             disabled={isSubmitting} 
-            className="flex-1 bg-accent text-black hover:bg-accent/90"
+            className="flex-1"
           >
             {isSubmitting ? 'Saving...' : 'Save & Complete Day'}
           </Button>
