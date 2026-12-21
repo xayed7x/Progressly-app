@@ -8,12 +8,14 @@ import { cn } from '@/lib/utils';
 interface SubjectPickerProps {
   value: string[];
   onChange: (subjects: string[]) => void;
-  /** Subjects the user already has (shown as chips even if not suggested). */
   className?: string;
+  /** 'sheet' = on a raised sheet (chips use the surface tone); 'card' = on a surface card. */
+  tone?: 'sheet' | 'card';
 }
 
 /** Tap-to-toggle subject chips plus a "your own" input. */
-export function SubjectPicker({ value, onChange, className }: SubjectPickerProps) {
+export function SubjectPicker({ value, onChange, className, tone = 'sheet' }: SubjectPickerProps) {
+  const idle = tone === 'sheet' ? 'bg-surface' : 'bg-raised';
   const [custom, setCustom] = useState('');
   const lower = new Set(value.map((v) => v.toLowerCase()));
   const options = normalizeSubjects([...SUGGESTED_SUBJECTS, ...value]);
@@ -44,7 +46,7 @@ export function SubjectPicker({ value, onChange, className }: SubjectPickerProps
               onClick={() => toggle(name)}
               className={cn(
                 'inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors',
-                on ? 'bg-accent text-accent-foreground' : 'bg-raised text-ink-muted hover:text-ink'
+                on ? 'bg-accent text-accent-foreground' : `${idle} text-ink-muted hover:text-ink`
               )}
             >
               {on && <Check className="h-4 w-4" aria-hidden="true" />}
@@ -66,13 +68,13 @@ export function SubjectPicker({ value, onChange, className }: SubjectPickerProps
           maxLength={40}
           placeholder="Add your own (e.g. Geography)"
           aria-label="Add your own subject"
-          className="h-12 min-w-0 flex-1 rounded-xl border-0 bg-raised px-4 text-base text-ink shadow-[inset_0_0_0_1px_var(--line)] placeholder:text-ink-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className={`h-12 min-w-0 flex-1 rounded-xl border-0 ${idle} px-4 text-base text-ink shadow-[inset_0_0_0_1px_var(--line)] placeholder:text-ink-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent`}
         />
         <button
           type="submit"
           disabled={!custom.trim()}
           aria-label="Add subject"
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-raised text-ink hover:bg-raised/70 disabled:opacity-40"
+          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${idle} text-ink hover:bg-white/5 disabled:opacity-40`}
         >
           <Plus className="h-5 w-5" />
         </button>

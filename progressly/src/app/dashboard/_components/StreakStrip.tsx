@@ -56,7 +56,7 @@ export function StreakStrip({ challenge, effectiveDate, streak, onOpenAll }: Str
           <span key={d.date} className="flex flex-1 flex-col items-center gap-1">
             <span
               className={cn(
-                'h-7 w-full max-w-9 rounded-lg',
+                'h-7 w-7 rounded-lg',
                 d.state === 'done' && 'bg-accent',
                 d.state === 'partial' && 'bg-accent/35',
                 d.state === 'missed' && 'bg-white/[0.09]',

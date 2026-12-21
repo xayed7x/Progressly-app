@@ -72,11 +72,11 @@ export function StudySettings() {
         </div>
         <div>
           <p className="mb-1.5 text-sm font-semibold text-ink">Usual daily target</p>
-          <HoursStepper hours={hours} onChange={setHours} min={0} label="Daily study target" />
+          <HoursStepper hours={hours} onChange={setHours} min={0} label="Daily study target" tone="card" />
         </div>
         <div>
           <p className="mb-1.5 text-sm font-semibold text-ink">Subjects</p>
-          <SubjectPicker value={subjects} onChange={setSubjects} />
+          <SubjectPicker value={subjects} onChange={setSubjects} tone="card" />
         </div>
         <Button className="w-full" onClick={save} disabled={!dirty || saving || subjects.length === 0}>
           <Check aria-hidden="true" />

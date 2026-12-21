@@ -84,7 +84,7 @@ export function StudyOverview({
             )}
           </h2>
           <p className="tnum mt-1 flex flex-wrap items-baseline gap-x-2 leading-none">
-            <span className="text-[40px] font-extrabold tracking-tight text-ink">{formatMinutes(studiedMinutes)}</span>
+            <span className="text-[36px] font-extrabold tracking-tight text-ink">{formatMinutes(studiedMinutes)}</span>
             {hasTarget && <span className="text-base font-semibold text-ink-muted">of {formatMinutes(targetMinutes!)}</span>}
           </p>
         </div>
@@ -157,7 +157,7 @@ export function StudyOverview({
           </Button>
         )}
         <Button variant="ghost" size="sm" onClick={onEditTomorrow}>
-          {tomorrowTarget && tomorrowTarget > 0 ? `Tomorrow: ${formatMinutes(tomorrowTarget)}` : "Set tomorrow's target"}
+          {tomorrowTarget && tomorrowTarget > 0 ? `Tomorrow's target: ${formatMinutes(tomorrowTarget)}` : "Set tomorrow's target"}
         </Button>
       </div>
     </section>

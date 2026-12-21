@@ -51,10 +51,10 @@ export async function GET(request: NextRequest) {
         </div>
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           {day !== null && (
-            <div style={{ fontSize: 56, fontWeight: 700, color: '#F5B83D', letterSpacing: 2 }}>DAY {day}</div>
+            <div style={{ fontSize: 56, fontWeight: 700, color: '#F5B83D', letterSpacing: 2 }}>{`DAY ${day}`}</div>
           )}
           <div style={{ fontSize: 176, fontWeight: 800, lineHeight: 1.05 }}>{label(minutes)}</div>
-          <div style={{ fontSize: 48, color: '#9A9AA3' }}>studied{name ? ` by ${name}` : ''}</div>
+          <div style={{ fontSize: 48, color: '#9A9AA3' }}>{`studied${name ? ` by ${name}` : ''}`}</div>
         </div>
         <div style={{ display: 'flex', fontSize: 34, color: '#9A9AA3' }}>Study with me. Join my study buddies.</div>
       </div>

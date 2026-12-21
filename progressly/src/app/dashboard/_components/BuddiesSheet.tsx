@@ -161,7 +161,7 @@ export function BuddiesSheet({
       description="Study together. Buddies see your time, not your notes."
     >
       {!available ? (
-        <p className="rounded-xl bg-raised p-4 text-sm text-ink-muted">
+        <p className="rounded-xl bg-surface p-4 text-sm text-ink-muted">
           Study buddies will be available soon. Check back after the next update.
         </p>
       ) : (
@@ -196,9 +196,9 @@ export function BuddiesSheet({
                   alt={`Share card: ${dayNumber !== null ? `Day ${dayNumber}, ` : ''}${formatMinutes(studiedMinutes)} studied`}
                   width={1200}
                   height={630}
-                  className="w-full rounded-2xl bg-raised"
+                  className="w-full rounded-2xl bg-surface"
                 />
-                <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-raised px-4 py-3">
+                <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3">
                   <div>
                     <p className="text-xs text-ink-muted">Invite code</p>
                     <p className="tnum text-2xl font-extrabold tracking-[0.2em] text-ink" aria-label={`Code ${code.split('').join(' ')}`}>
@@ -255,7 +255,7 @@ export function BuddiesSheet({
                 aria-label="Invite code or link"
                 autoCapitalize="characters"
                 autoComplete="off"
-                className="h-12 min-w-0 flex-1 rounded-xl border-0 bg-raised px-4 text-base uppercase text-ink shadow-[inset_0_0_0_1px_var(--line)] placeholder:normal-case placeholder:text-ink-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="h-12 min-w-0 flex-1 rounded-xl border-0 bg-surface px-4 text-base uppercase text-ink shadow-[inset_0_0_0_1px_var(--line)] placeholder:normal-case placeholder:text-ink-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               />
               <Button type="submit" disabled={busy || !joinInput.trim()} className="h-12">
                 Join
@@ -269,9 +269,9 @@ export function BuddiesSheet({
               Your buddies
             </h3>
             {(buddies?.summaries ?? []).length === 0 ? (
-              <p className="rounded-xl bg-raised p-4 text-sm text-ink-muted">No buddies yet. Invite one above.</p>
+              <p className="rounded-xl bg-surface p-4 text-sm text-ink-muted">No buddies yet. Invite one above.</p>
             ) : (
-              <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-raised">
+              <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface">
                 {buddies!.summaries.map((b) => (
                   <li key={b.buddy_id} className="flex min-h-[56px] items-center justify-between gap-3 px-4">
                     <span className="min-w-0 truncate text-[15px] font-medium text-ink">{b.display_name}</span>
@@ -318,7 +318,7 @@ export function BuddiesSheet({
               Study rooms <span className="font-normal text-ink-muted">(up to 6 people)</span>
             </h3>
             {(buddies?.rooms ?? []).length > 0 && (
-              <ul className="mb-3 divide-y divide-line overflow-hidden rounded-2xl bg-raised">
+              <ul className="mb-3 divide-y divide-line overflow-hidden rounded-2xl bg-surface">
                 {buddies!.rooms.map((r) => (
                   <li key={r.id} className="flex min-h-[56px] items-center justify-between gap-2 pl-4 pr-2">
                     <div className="min-w-0">
@@ -368,7 +368,7 @@ export function BuddiesSheet({
                 maxLength={40}
                 placeholder="New room name, e.g. HSC crew"
                 aria-label="New study room name"
-                className="h-12 min-w-0 flex-1 rounded-xl border-0 bg-raised px-4 text-base text-ink shadow-[inset_0_0_0_1px_var(--line)] placeholder:text-ink-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="h-12 min-w-0 flex-1 rounded-xl border-0 bg-surface px-4 text-base text-ink shadow-[inset_0_0_0_1px_var(--line)] placeholder:text-ink-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               />
               <Button type="submit" variant="secondary" disabled={busy || !roomName.trim()} className="h-12">
                 Create
@@ -377,7 +377,7 @@ export function BuddiesSheet({
           </section>
 
           {/* ---------- privacy ---------- */}
-          <section aria-labelledby="priv-h" className="rounded-2xl bg-raised p-4">
+          <section aria-labelledby="priv-h" className="rounded-2xl bg-surface p-4">
             <h3 id="priv-h" className="text-sm font-semibold text-ink">
               Privacy
             </h3>

@@ -75,7 +75,7 @@ export function QuickSetup({ open, onOpenChange, displayName, onDone, onAdvanced
           <Label htmlFor="qs-exam" className="mb-2 block text-sm font-semibold text-ink">
             Exam date <span className="font-normal text-ink-muted">(optional)</span>
           </Label>
-          <Input id="qs-exam" type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} />
+          <Input id="qs-exam" type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} className="bg-surface" />
         </section>
 
         {error && (
