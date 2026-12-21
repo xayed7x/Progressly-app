@@ -7,11 +7,13 @@ import { User } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  LogOut, Edit2, Check, X, Plus, Trash2, ChevronRight, Trophy,
+  LogOut, Download, Edit2, Check, X, Plus, Trash2, ChevronRight, Trophy,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMinutes } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
+import { useInstallPrompt } from "@/hooks/useInstallPrompt";
+import { IOS_INSTALL_HINT } from "../_components/InstallBanner";
 import { defaultActivityCategories, defaultCategoryHexColors } from "@/lib/constants";
 import {
   getCategories, createCategory, updateCategory, deleteCategory,
@@ -70,6 +72,7 @@ export default function SettingsPage() {
   const router = useRouter();
   const supabase = getSupabaseBrowserClient();
   const { toast } = useToast();
+  const installer = useInstallPrompt();
 
   useEffect(() => {
     const loadData = async () => {
@@ -429,6 +432,18 @@ export default function SettingsPage() {
 
       {/* Account */}
       <Group>
+        {installer.canInstall && (
+          <button
+            onClick={async () => {
+              const shown = await installer.install();
+              if (!shown) toast({ title: "Install Progressly", description: IOS_INSTALL_HINT });
+            }}
+            className="flex min-h-[52px] w-full items-center gap-3 px-4 text-left text-[15px] font-semibold text-ink hover:bg-white/[0.03]"
+          >
+            <Download className="h-4 w-4 text-accent" aria-hidden="true" />
+            Install app
+          </button>
+        )}
         <button onClick={handleLogout} className="flex min-h-[52px] w-full items-center gap-3 px-4 text-left text-[15px] font-semibold text-warning hover:bg-white/[0.03]">
           <LogOut className="h-4 w-4" aria-hidden="true" />
           Log out

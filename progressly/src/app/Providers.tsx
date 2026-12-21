@@ -5,7 +5,6 @@ import { Toaster } from "@/components/ui/toaster";
 import { PwaUpdater } from "@/components/PwaUpdater";
 import BottomNav from "./_components/BottomNav";
 import DesktopSidebar from "./_components/DesktopSidebar";
-import PwaInstallButton from "./_components/PwaInstallButton";
 
 import { usePathname } from "next/navigation";
 
@@ -29,7 +28,6 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 
         {showChrome && <BottomNav />}
       </div>
-      <PwaInstallButton />
       <PwaUpdater />
       <Toaster />
     </MotionConfig>
