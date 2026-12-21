@@ -11,8 +11,9 @@ describe('format helpers', () => {
     expect(formatMinutes(85)).toBe('1h 25m');
   });
   it('formats the live clock with stable widths', () => {
-    expect(formatClock(75)).toBe('1:15');
-    expect(formatClock(3725)).toBe('1:02:05');
+    expect(formatClock(82)).toBe('1m 22s');
+    expect(formatClock(7)).toBe('7s');
+    expect(formatClock(3910)).toBe('1h 05m 10s');
   });
   it('never shows more than 100%', () => {
     expect(clampPct(187)).toBe(100);
