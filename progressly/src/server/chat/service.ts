@@ -4,7 +4,8 @@ import { z } from 'zod';
 import type { Ctx } from '../context';
 import { ApiError } from '../errors';
 import { COACH_SYSTEM_PROMPT } from '@/lib/chat/prompt';
-import { buildGeminiHistory } from '@/lib/chat/history';
+import { buildChatContents } from '@/lib/chat/history';
+import { resolveChatModel, supportsThinkingOff } from '@/lib/chat/model';
 import { describeModelError } from '@/lib/chat/errors';
 import {
   CHAT_BUSY_MESSAGE,
@@ -13,12 +14,11 @@ import {
   CHAT_LIMIT_MESSAGE,
   CHAT_MAX_MESSAGE_CHARS,
   CHAT_MAX_OUTPUT_TOKENS,
+  CHAT_QUOTA_MESSAGE,
 } from '@/lib/chat/limits';
 import { consumeChatMessage } from './usage';
 import { loadCoachContext } from './context';
 import { findRecentConversation, getOrCreateConversation, listMessages, saveMessage } from './conversation';
-
-export const CHAT_MODEL = 'gemini-2.5-flash';
 
 const bodySchema = z.object({
   message: z
@@ -42,6 +42,11 @@ export function friendlyModelError(error: unknown): ApiError {
   // Logged so an invalid key (kind: invalid_key) can be told apart from a bad request
   // (kind: bad_request). Only provider codes + the provider's own message are logged -
   // never the user's message, history or the data block.
+  if (info.kind === 'quota') {
+    // Free-tier quota: log only the status code and the error reason.
+    console.error('[chat] model quota', { status: info.httpStatus, reason: info.reason ?? info.status });
+    return new ApiError(503, CHAT_QUOTA_MESSAGE, 'ai_quota');
+  }
   console.error('[chat] model call failed', {
     status: info.httpStatus,
     googleStatus: info.status,
@@ -49,7 +54,7 @@ export function friendlyModelError(error: unknown): ApiError {
     kind: info.kind,
     message: info.message,
   });
-  if (info.kind === 'quota' || info.kind === 'unavailable') return new ApiError(503, CHAT_BUSY_MESSAGE, 'ai_busy');
+  if (info.kind === 'unavailable') return new ApiError(503, CHAT_BUSY_MESSAGE, 'ai_busy');
   return new ApiError(502, CHAT_FAILURE_MESSAGE, 'ai_failed');
 }
 
@@ -81,10 +86,8 @@ export async function handleChatTurn(ctx: Ctx, message: string): Promise<Respons
   ]);
   await saveMessage(ctx, conversationId, 'user', message);
 
-  const contents = buildGeminiHistory(
-    [...previous, { role: 'user', content: message }],
-    CHAT_HISTORY_MESSAGES + 1
-  );
+  // Older unanswered user messages stay as context; the reply addresses `message`.
+  const contents = buildChatContents(previous, message, CHAT_HISTORY_MESSAGES);
 
   // Log ids and counts only.
   console.info('[chat] turn', {
@@ -94,17 +97,19 @@ export async function handleChatTurn(ctx: Ctx, message: string): Promise<Respons
     usedToday: quota.used,
   });
 
+  const model = resolveChatModel(process.env.GEMINI_MODEL);
   let iterator: AsyncIterator<{ text?: string }>;
   let first: IteratorResult<{ text?: string }>;
   try {
     const stream = await client.models.generateContentStream({
-      model: CHAT_MODEL,
+      model,
       contents,
       config: {
         systemInstruction: `${COACH_SYSTEM_PROMPT}\n\n${dataBlock}`,
         maxOutputTokens: CHAT_MAX_OUTPUT_TOKENS,
-        // Thinking tokens would eat into maxOutputTokens and truncate answers.
-        thinkingConfig: { thinkingBudget: 0 },
+        // Thinking tokens would eat into maxOutputTokens and truncate answers. Only sent
+        // for models that accept it (others would reject the request).
+        ...(supportsThinkingOff(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
         temperature: 0.7,
       },
     });

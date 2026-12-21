@@ -16,5 +16,6 @@ export const CHAT_LIMIT_MESSAGE =
   'in the meantime, your dashboard has everything you need to keep going. 🌱';
 export const CHAT_BUSY_MESSAGE =
   "Progresso is a bit busy right now. Please try again in a moment.";
+export const CHAT_QUOTA_MESSAGE = 'Coach is resting for a bit - please try again in a few minutes.';
 export const CHAT_FAILURE_MESSAGE =
   "Sorry, I couldn't answer that just now. Please try again in a moment.";

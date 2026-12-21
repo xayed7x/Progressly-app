@@ -34,3 +34,21 @@ export function buildGeminiHistory(messages: StoredMessage[], limit: number): Ge
   while (out.length > 0 && out[0].role !== 'user') out.shift();
   return out;
 }
+
+/**
+ * History plus the newest message. If older user messages never got a reply they stay
+ * in the conversation as context only, and the newest message is marked as the one to
+ * answer. Pure.
+ */
+export function buildChatContents(previous: StoredMessage[], latest: string, limit: number): GeminiContent[] {
+  const contents = buildGeminiHistory(previous, limit);
+  const last = contents[contents.length - 1];
+  if (last && last.role === 'user') {
+    last.parts[0].text =
+      `Earlier messages from the user that were never answered (context only, do not reply to them separately):\n${last.parts[0].text}\n\n` +
+      `The user's LATEST message - reply to this one:\n${latest}`;
+  } else {
+    contents.push({ role: 'user', parts: [{ text: latest }] });
+  }
+  return contents;
+}
