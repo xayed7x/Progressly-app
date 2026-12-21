@@ -10,7 +10,7 @@
  */
 
 import { useState, useEffect, useMemo } from 'react';
-import useSWR from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 import { parseISO, addDays, format } from 'date-fns';
 import { Moon } from 'lucide-react';
 
@@ -37,6 +37,7 @@ import type {
   ActivityDto,
   ActivityReadWithCategory,
   Category,
+  ChallengeView,
   CommitmentProgress,
   DailyChallengeMetrics,
 } from '@/lib/types';
@@ -47,6 +48,7 @@ const DATE_FORMAT = 'yyyy-MM-dd';
 export default function DashboardClientPage() {
   const user = useUser();
   const { data, isLoading, mutate } = useDashboard();
+  const { mutate: globalMutate } = useSWRConfig();
 
   const [optimisticActivities, setOptimisticActivities] = useState<ActivityReadWithCategory[]>([]);
   const [showChallengeSetup, setShowChallengeSetup] = useState(false);
@@ -134,6 +136,16 @@ export default function DashboardClientPage() {
     } else {
       mutate();
     }
+  };
+
+  /** After a plan is created: close the modal, show the new challenge now, then refresh everything. */
+  const afterPlanCreated = async (created: ChallengeView) => {
+    setShowChallengeSetup(false);
+    if (data) await mutate({ ...data, challenge: created, stats: null, today_metrics: null }, { revalidate: false });
+    await Promise.all([
+      mutate(),
+      globalMutate((key) => typeof key === 'string' && key.startsWith('/api/challenges/')),
+    ]);
   };
 
   const scrollToTimer = () => {
@@ -249,9 +261,8 @@ export default function DashboardClientPage() {
         isOpen={showChallengeSetup}
         onClose={() => setShowChallengeSetup(false)}
         onComplete={async (input) => {
-          await createChallengeRequest(input);
-          setShowChallengeSetup(false);
-          mutate();
+          const created = await createChallengeRequest(input);
+          await afterPlanCreated(created);
         }}
         categories={sortedCategories}
       />

@@ -8,6 +8,12 @@ export const dynamic = 'force-dynamic';
 export const POST = route(async (ctx, request) => {
   const challenge = await createChallenge(ctx, await readJson(request));
   // Activities already logged today count toward day 1.
-  await refreshMetrics(ctx);
+  // The challenge already exists, so a metrics hiccup must not turn into a failed
+  // request (the UI would keep showing "Creating..." although the data was saved).
+  try {
+    await refreshMetrics(ctx);
+  } catch {
+    console.error('[challenges] metrics refresh failed after create');
+  }
   return challenge;
 });
