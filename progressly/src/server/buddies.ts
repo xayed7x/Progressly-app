@@ -85,14 +85,18 @@ export async function peekInvite(
 
 const acceptSchema = z.object({ code: z.string().min(1).max(200) });
 
-export async function acceptInvite(
-  ctx: Ctx,
-  input: unknown
-): Promise<{ status: AcceptInviteStatus; inviter_name: string | null; room_id: string | null }> {
+export type AcceptResult = { status: AcceptInviteStatus; inviter_name: string | null; room_id: string | null };
+
+export async function acceptInvite(ctx: Ctx, input: unknown): Promise<AcceptResult> {
   const parsed = acceptSchema.safeParse(input);
   const code = parsed.success ? parseInviteInput(parsed.data.code) : null;
   if (!code) return { status: 'invalid', inviter_name: null, room_id: null };
-  const res = await ctx.supabase.rpc('accept_buddy_invite', { p_code: code });
+  return acceptCode(ctx.supabase, code);
+}
+
+/** Accepts a validated code with the signed-in client (also used right after OAuth, before a Ctx exists). */
+export async function acceptCode(supabase: Ctx['supabase'], code: string): Promise<AcceptResult> {
+  const res = await supabase.rpc('accept_buddy_invite', { p_code: code });
   const row = ((check('buddies.accept', res) ?? []) as Record<string, unknown>[])[0];
   return {
     status: (typeof row?.status === 'string' ? row.status : 'invalid') as AcceptInviteStatus,

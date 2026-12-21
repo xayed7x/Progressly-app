@@ -10,7 +10,7 @@
  * /api/end-day, /api/challenges. This file only arranges the new presentation.
  */
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import { parseISO, addDays, format } from 'date-fns';
 import { Moon, Target } from 'lucide-react';
@@ -40,7 +40,9 @@ import { useDashboard, useActivitiesForDate, createChallengeRequest } from '@/ho
 import { useBuddies } from '@/hooks/useStudy';
 import { useUser } from '@/components/AuthProvider';
 import { apiFetch, fetcher } from '@/lib/fetcher';
-import { isStudyCategory, studiedMinutes, studyTargetMinutes, studySetupPrefill } from '@/lib/study';
+import { isStudyCategory, studiedMinutes, studyTargetMinutes, studySetupPrefill, isFirstRun, isNonStudyName, DEFAULT_QUICK_SUBJECTS, type SetupPrefill } from '@/lib/study';
+import { newBuddyNames } from '@/lib/buddies';
+import { useToast } from '@/hooks/use-toast';
 import { addDays as addCalendarDays, diffDays } from '@/lib/time';
 import { challengeDayNumber } from '@/lib/challenge';
 import type {
@@ -109,7 +111,62 @@ export default function DashboardClientPage() {
   const study = data?.study ?? null;
   const subjects = useMemo(() => study?.profile.subjects ?? [], [study]);
   const studyAvailable = data?.study_available ?? false;
-  const { data: buddies, mutate: mutateBuddies } = useBuddies(!!data && studyAvailable);
+  const { data: buddies, mutate: mutateBuddies, isLoading: buddiesLoading } = useBuddies(!!data && studyAvailable);
+  const { toast } = useToast();
+
+  // Arriving from an invite link: the sign-in callback already connected us ("?joined=Zayed").
+  const [joinedWith, setJoinedWith] = useState<string | null>(null);
+  const [firstRunOpen, setFirstRunOpen] = useState(false);
+  const firstRunHandled = useRef(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const who = params.get('joined');
+    if (who) {
+      setJoinedWith(who.slice(0, 40));
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, []);
+
+  // New users never see the old wizard: Quick Setup opens by itself (once).
+  useEffect(() => {
+    if (firstRunHandled.current || !isFirstRun(data)) return;
+    if (joinedWith && buddiesLoading) return; // wait a moment for the inviter's subjects
+    firstRunHandled.current = true;
+    setQuickMode('default');
+    setFirstRunOpen(true);
+    setShowQuickSetup(true);
+  }, [data, joinedWith, buddiesLoading]);
+
+  // Existing users who accept an invite get the success line as a toast (new users see it in Quick Setup).
+  const joinToasted = useRef(false);
+  useEffect(() => {
+    if (!joinedWith || !data || joinToasted.current || isFirstRun(data)) return;
+    joinToasted.current = true;
+    toast({ title: `You and ${joinedWith} are now study buddies` });
+  }, [joinedWith, data, toast]);
+
+  // The inviter hears about it: a one-time toast the next time Home loads with a new buddy.
+  useEffect(() => {
+    if (!buddies?.available) return;
+    const KEY = 'progressly_known_buddies';
+    let known: string[] | null = null;
+    try {
+      const raw = localStorage.getItem(KEY);
+      known = raw ? (JSON.parse(raw) as string[]) : null;
+    } catch {
+      known = null;
+    }
+    const fresh = newBuddyNames(known, buddies.summaries);
+    try {
+      localStorage.setItem(KEY, JSON.stringify(buddies.summaries.map((b) => b.buddy_id)));
+    } catch {
+      /* private mode */
+    }
+    if (joinedWith) return; // the one who joined already saw the success message
+    for (const name of fresh) {
+      toast({ title: `${name} joined!`, description: 'You can now see each other\'s study time.' });
+    }
+  }, [buddies, joinedWith, toast]);
 
   // Keeps "studying now" durations and the running session's minutes fresh.
   useEffect(() => {
@@ -226,9 +283,16 @@ export default function DashboardClientPage() {
   const startSetup = () => {
     if (!studyAvailable) return setShowChallengeSetup(true);
     setQuickMode(activeChallenge && !study ? 'attach' : 'default');
+    setFirstRunOpen(false);
     setShowQuickSetup(true);
   };
-  const setupPrefill = studySetupPrefill(activeChallenge, data.categories, effectiveDate, study?.profile);
+  let setupPrefill: SetupPrefill = studySetupPrefill(activeChallenge, data.categories, effectiveDate, study?.profile);
+  if (firstRunOpen) {
+    // Suggest what the inviter studies (their subject names are already visible to buddies).
+    const theirs = (buddies?.summaries ?? []).flatMap((b) => b.subjects_today).filter((s) => !isNonStudyName(s));
+    const unique = Array.from(new Set(theirs));
+    setupPrefill = { hours: 6, examDate: '', subjects: unique.length > 0 ? unique.slice(0, 5) : DEFAULT_QUICK_SUBJECTS };
+  }
 
   return (
     <div className="mx-auto w-full max-w-xl px-4 pb-8 pt-6 md:px-6 md:pt-10">
@@ -330,6 +394,8 @@ export default function DashboardClientPage() {
         displayName={study?.profile.display_name || firstName}
         onDone={handleQuickSetupDone}
         mode={quickMode}
+        firstRun={firstRunOpen}
+        welcome={joinedWith ? `You and ${joinedWith} are now study buddies` : null}
         initial={setupPrefill}
         onAdvanced={() => {
           setShowQuickSetup(false);

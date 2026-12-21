@@ -5,6 +5,7 @@ import { ApiError, badRequest, unwrap } from './errors';
 import { createCategory, listCategories } from './categories';
 import { createChallenge, getCurrentChallenge } from './challenges';
 import { refreshMetrics } from './metrics';
+import { setActiveTimer } from './session';
 import { getEffectiveDate } from './effective-date';
 import { addDays, isValidDateStr } from '@/lib/time';
 import { hoursToMinutes, normalizeSubjects, MAX_SUBJECTS } from '@/lib/study';
@@ -90,6 +91,8 @@ export const quickSetupSchema = z.object({
   display_name: z.string().trim().max(40).optional(),
   /** true = deliberately start a new sprint (retires the active one). Default: attach to the active one. */
   new_plan: z.boolean().optional(),
+  /** First-run setup: also start the timer on the first chosen subject. */
+  start_timer: z.boolean().optional(),
 });
 
 export const profileUpdateSchema = z.object({
@@ -177,7 +180,7 @@ async function upsertProfile(ctx: Ctx, patch: Record<string, unknown>): Promise<
 export async function quickSetup(
   ctx: Ctx,
   input: unknown
-): Promise<{ profile: StudyProfile; challenge: ChallengeView | null; created_plan: boolean }> {
+): Promise<{ profile: StudyProfile; challenge: ChallengeView | null; created_plan: boolean; timer_started: boolean }> {
   const parsed = quickSetupSchema.safeParse(input);
   if (!parsed.success) throw badRequest(parsed.error.issues[0]?.message ?? 'Invalid setup.');
   const subjects = normalizeSubjects(parsed.data.subjects);
@@ -211,7 +214,20 @@ export async function quickSetup(
   } else {
     await syncPlanCommitment(ctx, profile);
   }
-  return { profile, challenge, created_plan: created };
+
+  let timerStarted = false;
+  if (parsed.data.start_timer) {
+    const first = (await listCategories(ctx)).find((c) => c.name.trim().toLowerCase() === subjects[0].toLowerCase());
+    if (first) {
+      await setActiveTimer(ctx, {
+        category_id: String(first.id),
+        category_name: first.name,
+        start_time: ctx.now.toISOString(),
+      });
+      timerStarted = true;
+    }
+  }
+  return { profile, challenge, created_plan: created, timer_started: timerStarted };
 }
 
 export async function updateProfile(ctx: Ctx, input: unknown): Promise<StudyProfile> {

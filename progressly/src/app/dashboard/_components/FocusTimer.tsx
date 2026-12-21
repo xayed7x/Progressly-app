@@ -62,6 +62,7 @@ interface Chip {
 }
 
 const STORAGE_KEY = 'progressly_running_activity';
+export const TIMER_CHANGED_EVENT = 'progressly:timer-changed';
 const LAST_SUBJECT_KEY = 'progressly_last_subject';
 const GAP_THRESHOLD_MINUTES = 5;
 const VISIBLE_CHIPS = 6;
@@ -205,6 +206,13 @@ export function FocusTimer({
 
   useEffect(() => {
     fetchActiveTimer();
+  }, [fetchActiveTimer]);
+
+  // Quick Setup can start a timer from outside this component.
+  useEffect(() => {
+    const onExternalStart = () => void fetchActiveTimer();
+    window.addEventListener(TIMER_CHANGED_EVENT, onExternalStart);
+    return () => window.removeEventListener(TIMER_CHANGED_EVENT, onExternalStart);
   }, [fetchActiveTimer]);
 
   useEffect(() => {

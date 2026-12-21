@@ -9,7 +9,7 @@ function isProtected(pathname: string): boolean {
 }
 
 export async function middleware(request: NextRequest) {
-  const { supabase, user, getResponse } = await updateSession(request);
+  const { user, getResponse } = await updateSession(request);
   const { pathname } = request.nextUrl;
 
   // Signed-out users cannot open protected pages.
@@ -20,11 +20,9 @@ export async function middleware(request: NextRequest) {
     return redirect;
   }
 
-  // Signed-in users landing on / or /login go to onboarding or the dashboard.
+  // Signed-in users landing on / or /login go to Home (which opens Quick Setup for new users).
   if (user && (pathname === '/' || pathname === '/login')) {
-    const { data: goals } = await supabase.from('goal').select('id').limit(1);
-    const target = goals && goals.length > 0 ? '/dashboard' : '/onboarding';
-    const redirect = NextResponse.redirect(new URL(target, request.url));
+    const redirect = NextResponse.redirect(new URL('/dashboard', request.url));
     getResponse().cookies.getAll().forEach((c) => redirect.cookies.set(c));
     return redirect;
   }

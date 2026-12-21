@@ -26,13 +26,32 @@ export interface QuickSetupInput {
   display_name?: string;
   /** Start a fresh sprint even if one is active (Settings > Start a new sprint). */
   new_plan?: boolean;
+  /** First-run setup: also start the timer on the first subject. */
+  start_timer?: boolean;
 }
 
-export const quickSetupRequest = (input: QuickSetupInput) =>
-  apiFetch<{ profile: StudyProfile; challenge: ChallengeView | null; created_plan: boolean }>('/api/study/setup', {
-    method: 'POST',
-    body: JSON.stringify(input),
-  });
+export const QUICK_SETUP_TIMEOUT_MS = 25_000;
+
+/** Never hangs: a stuck request becomes an error the sheet can show. */
+export async function quickSetupRequest(input: QuickSetupInput) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), QUICK_SETUP_TIMEOUT_MS);
+  try {
+    return await apiFetch<{
+      profile: StudyProfile;
+      challenge: ChallengeView | null;
+      created_plan: boolean;
+      timer_started?: boolean;
+    }>('/api/study/setup', { method: 'POST', body: JSON.stringify(input), signal: controller.signal });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') {
+      throw new Error('Saving is taking too long. Check your connection and try again.');
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export const updateStudyProfile = (patch: Partial<Omit<StudyProfile, 'daily_target_minutes'>> & { daily_hours?: number }) =>
   apiFetch<StudyProfile>('/api/study/profile', { method: 'PUT', body: JSON.stringify(patch) });

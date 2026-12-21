@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { getContext } from '@/server/context';
 import { peekInvite } from '@/server/buddies';
-import { parseInviteInput } from '@/lib/buddies';
+import { parseInviteContext, parseInviteInput } from '@/lib/buddies';
 import { InviteClient } from './InviteClient';
 
 type Props = {
@@ -27,7 +27,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     const v = q[key];
     if (typeof v === 'string') card.searchParams.set(key, v);
   }
-  const title = 'Study with me on Progressly';
+  const who = typeof q.n === 'string' && /^[A-Za-z][A-Za-z.'-]{0,23}$/.test(q.n) ? q.n : null;
+  const title = who ? `${who} invited you to study together` : 'Study with me on Progressly';
   const description = 'Join my study buddies: see each other\'s daily progress and keep each other going.';
   return {
     title,
@@ -40,8 +41,9 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   };
 }
 
-export default async function InvitePage({ params }: Props) {
+export default async function InvitePage({ params, searchParams }: Props) {
   const { code: rawCode } = await params;
+  const link = parseInviteContext(await searchParams);
   const code = parseInviteInput(rawCode);
   const ctx = await getContext();
 
@@ -56,6 +58,8 @@ export default async function InvitePage({ params }: Props) {
         valid={code ? (peek ? peek.valid : null) : false}
         inviterName={peek?.inviter_name ?? null}
         roomName={peek?.room_name ?? null}
+        linkName={link.name}
+        linkMinutes={link.minutes}
       />
     </main>
   );

@@ -9,7 +9,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase-client";
 import { useRouter } from "next/navigation";
 import { Loader2, Mail, Lock, User, ArrowLeft } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { checkOnboardingStatus } from "@/app/onboarding/actions";
+import { OpenInBrowserCard, useInAppBrowser } from "@/components/OpenInBrowserCard";
 
 type AuthView = "welcome" | "signin" | "signup";
 
@@ -21,6 +21,7 @@ export default function AuthCard() {
   const [fullName, setFullName] = useState("");
   
   const router = useRouter();
+  const browser = useInAppBrowser();
   const supabase = getSupabaseBrowserClient();
   const { toast } = useToast();
 
@@ -54,12 +55,7 @@ export default function AuthCard() {
       
       router.refresh();
       
-      const hasCompletedOnboarding = await checkOnboardingStatus();
-      if (hasCompletedOnboarding) {
-        router.push("/dashboard");
-      } else {
-        router.push("/onboarding");
-      }
+      router.push("/dashboard");
     } catch (error: any) {
       toast({
         title: "Login Failed",
@@ -124,10 +120,14 @@ export default function AuthCard() {
               <h2 className="text-xl font-extrabold text-ink">{view === "signin" ? "Welcome back" : "Create your account"}</h2>
             </div>
 
-            <Button type="button" onClick={handleGoogleLogin} variant="outline" size="lg" className="w-full">
-              <GoogleMark />
-              Continue with Google
-            </Button>
+            {browser?.inApp ? (
+              <OpenInBrowserCard browser={browser} />
+            ) : (
+              <Button type="button" onClick={handleGoogleLogin} variant="outline" size="lg" className="w-full" disabled={browser === undefined}>
+                <GoogleMark />
+                Continue with Google
+              </Button>
+            )}
 
             <div className="flex items-center gap-3 text-xs text-ink-muted" role="separator">
               <span className="h-px flex-1 bg-line" />

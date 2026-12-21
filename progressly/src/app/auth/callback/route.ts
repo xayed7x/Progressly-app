@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { safeNextPath } from '@/lib/buddies';
+import { parseInviteInput, safeNextPath } from '@/lib/buddies';
+import { postSignInPath } from '@/lib/post-signin';
+import { acceptCode, type AcceptResult } from '@/server/buddies';
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
@@ -16,20 +18,21 @@ export async function GET(request: NextRequest) {
     }
 
     if (data.session) {
+      // An invited friend: accept the invite right here so there is no second "Join" tap.
       const next = safeNextPath(request.cookies.get('progressly_next')?.value);
-      if (next) {
-        const res = NextResponse.redirect(`${origin}${next}`);
-        res.cookies.set('progressly_next', '', { path: '/', maxAge: 0 });
-        return res;
+      const inviteCode = next ? parseInviteInput(next.replace('/invite/', '')) : null;
+      let accept: AcceptResult | null = null;
+      if (inviteCode) {
+        try {
+          accept = await acceptCode(supabase, inviteCode);
+        } catch {
+          console.error('[auth] invite auto-accept failed');
+        }
       }
-      // Onboarding is complete once the user has saved at least one goal.
-      // RLS limits this read to the user's own rows.
-      const { data: goals } = await supabase
-        .from('goal')
-        .select('id')
-        .eq('user_id', data.session.user.id)
-        .limit(1);
-      return NextResponse.redirect(`${origin}${goals && goals.length > 0 ? '/dashboard' : '/onboarding'}`);
+      // No onboarding step: Home opens Quick Setup for new users.
+      const res = NextResponse.redirect(`${origin}${postSignInPath({ inviteCode, accept })}`);
+      if (next) res.cookies.set('progressly_next', '', { path: '/', maxAge: 0 });
+      return res;
     }
   }
 

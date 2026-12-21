@@ -12,7 +12,7 @@ import {
   removeBuddyRequest,
   updateStudyProfile,
 } from '@/hooks/useStudy';
-import { buildShareLinks, parseInviteInput } from '@/lib/buddies';
+import { buildInviteUrl, buildShareLinks, parseInviteInput } from '@/lib/buddies';
 import { formatMinutes } from '@/lib/format';
 import type { BuddiesPayload } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -70,12 +70,9 @@ export function BuddiesPanel({
   const inviteUrl = useCallback(
     (c: string) => {
       const base = typeof window !== 'undefined' ? window.location.origin : '';
-      const params = new URLSearchParams();
-      if (dayNumber !== null) params.set('d', String(dayNumber));
-      params.set('m', String(Math.round(studiedMinutes)));
-      return `${base}/invite/${c}?${params.toString()}`;
+      return buildInviteUrl(base, c, { dayNumber, studiedMinutes, firstName: displayName });
     },
-    [dayNumber, studiedMinutes]
+    [dayNumber, studiedMinutes, displayName]
   );
 
   const links = code ? buildShareLinks(inviteUrl(code), dayNumber, formatMinutes(studiedMinutes)) : null;

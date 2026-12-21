@@ -1,12 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { OpenInBrowserCard, useInAppBrowser } from '@/components/OpenInBrowserCard';
 import { getSupabaseBrowserClient } from '@/lib/supabase-client';
 import { ACCEPT_MESSAGES, acceptInviteRequest } from '@/hooks/useStudy';
+import { formatMinutes } from '@/lib/format';
 import type { AcceptInviteStatus } from '@/lib/types';
 
 interface InviteClientProps {
@@ -16,15 +18,39 @@ interface InviteClientProps {
   valid: boolean | null;
   inviterName: string | null;
   roomName: string | null;
+  /** Latin first name from the share link (works signed out). */
+  linkName: string;
+  /** Minutes the inviter had studied when sharing (social proof). */
+  linkMinutes: number | null;
 }
 
 export const NEXT_COOKIE = 'progressly_next';
+const OK: AcceptInviteStatus[] = ['connected', 'already', 'room_joined'];
 
-export function InviteClient({ code, signedIn, valid, inviterName, roomName }: InviteClientProps) {
+export function InviteClient({ code, signedIn, valid, inviterName, roomName, linkName, linkMinutes }: InviteClientProps) {
   const router = useRouter();
+  const browser = useInAppBrowser();
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ status: AcceptInviteStatus } | null>(null);
+  const [result, setResult] = useState<{ status: AcceptInviteStatus; name: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const started = useRef(false);
+
+  // Signed in (e.g. already had an account): connect right away, no second tap.
+  useEffect(() => {
+    if (!signedIn || !code || valid === false || started.current) return;
+    started.current = true;
+    setBusy(true);
+    acceptInviteRequest(code)
+      .then((res) => {
+        const name = res.inviter_name ?? inviterName ?? (linkName || null);
+        setResult({ status: res.status, name });
+        if (OK.includes(res.status)) {
+          setTimeout(() => router.push(`/dashboard?joined=${encodeURIComponent(name ?? 'your friend')}`), 1200);
+        }
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : 'Could not accept the invite.'))
+      .finally(() => setBusy(false));
+  }, [signedIn, code, valid, inviterName, linkName, router]);
 
   if (!code || valid === false) {
     return (
@@ -42,7 +68,7 @@ export function InviteClient({ code, signedIn, valid, inviterName, roomName }: I
     setBusy(true);
     setError(null);
     try {
-      // After Google sign-in the callback sends the user back here (see auth/callback).
+      // After Google sign-in the callback accepts the invite and lands on Home (see auth/callback).
       document.cookie = `${NEXT_COOKIE}=${encodeURIComponent(`/invite/${code}`)}; path=/; max-age=900; samesite=lax`;
       const { error: err } = await getSupabaseBrowserClient().auth.signInWithOAuth({
         provider: 'google',
@@ -55,53 +81,65 @@ export function InviteClient({ code, signedIn, valid, inviterName, roomName }: I
     }
   };
 
-  const accept = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await acceptInviteRequest(code);
-      setResult({ status: res.status });
-      if (res.status === 'connected' || res.status === 'already' || res.status === 'room_joined') {
-        setTimeout(() => router.push('/dashboard'), 1200);
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not accept the invite.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const who = inviterName ?? 'A friend';
+  const who = inviterName ?? (linkName || null);
+  const okResult = result && OK.includes(result.status);
 
   return (
     <Card>
       <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent/15 text-accent">
         <Users className="h-7 w-7" aria-hidden="true" />
       </span>
-      <h1 className="mt-4 text-2xl font-extrabold leading-tight text-ink">
-        {signedIn ? `${who} invited you to study together` : 'You are invited to study together'}
-      </h1>
-      <p className="mt-2 text-ink-muted">
-        {roomName ? `Join the study room "${roomName}". ` : ''}
-        You will see each other&apos;s study time for the day and when you are studying now. Never notes, goals or chats.
-      </p>
 
-      {result ? (
-        <p
-          role="status"
-          className={`mt-6 rounded-xl px-4 py-3 text-sm ${
-            ['connected', 'already', 'room_joined'].includes(result.status) ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'
-          }`}
-        >
-          {ACCEPT_MESSAGES[result.status]}
+      {okResult ? (
+        <>
+          <h1 className="mt-4 text-2xl font-extrabold leading-tight text-ink">
+            তুমি আর {result.name ?? 'তোমার বন্ধু'} এখন study buddy
+          </h1>
+          <p role="status" className="mt-2 rounded-xl bg-success/10 px-4 py-3 text-sm font-semibold text-success">
+            You and {result.name ?? 'your friend'} are now study buddies
+          </p>
+        </>
+      ) : (
+        <>
+          <h1 className="mt-4 text-2xl font-extrabold leading-tight text-ink">
+            {who ? `${who} তোমাকে একসাথে পড়তে ডেকেছে` : 'তোমাকে একসাথে পড়তে ডাকা হয়েছে'}
+          </h1>
+          <p className="mt-1 text-base font-semibold text-ink-muted">
+            {who ? `${who} invited you to study together` : 'You are invited to study together'}
+          </p>
+          {who && linkMinutes !== null && linkMinutes > 0 && (
+            <p className="mt-3 rounded-xl bg-accent/10 px-4 py-2 text-sm font-semibold text-accent">
+              {who} আজ {formatMinutes(linkMinutes)} পড়েছে · {who} studied {formatMinutes(linkMinutes)} today
+            </p>
+          )}
+          <p className="mt-3 text-ink">
+            পড়ার সময় ট্র্যাক করো, একে অপরের progress দেখো, ১০০ দিনের streak রাখো।
+          </p>
+          <p className="mt-1 text-sm text-ink-muted">
+            Track your study time, see each other&apos;s progress, keep a 100-day streak.
+            {roomName ? ` Study room: "${roomName}".` : ''}
+          </p>
+        </>
+      )}
+
+      {result && !okResult ? (
+        <>
+          <p role="status" className="mt-6 rounded-xl bg-warning/10 px-4 py-3 text-sm text-warning">
+            {ACCEPT_MESSAGES[result.status]}
+          </p>
+          <Button asChild size="lg" className="mt-4 w-full">
+            <Link href="/dashboard">Go to Home</Link>
+          </Button>
+        </>
+      ) : okResult ? null : signedIn ? (
+        <p role="status" className="mt-6 text-sm text-ink-muted">
+          {busy ? 'Joining… / যোগ দেওয়া হচ্ছে…' : ''}
         </p>
-      ) : signedIn ? (
-        <Button size="lg" className="mt-6 w-full" onClick={accept} disabled={busy}>
-          {busy ? 'Joining…' : 'Accept invite'}
-        </Button>
+      ) : browser === undefined ? null : browser.inApp ? (
+        <OpenInBrowserCard browser={browser} />
       ) : (
         <Button size="lg" className="mt-6 w-full" onClick={signIn} disabled={busy}>
-          {busy ? 'Opening Google…' : 'Sign in with Google to join'}
+          {busy ? 'Opening Google…' : 'Google দিয়ে যোগ দাও / Join with Google'}
         </Button>
       )}
       {error && (
@@ -109,7 +147,6 @@ export function InviteClient({ code, signedIn, valid, inviterName, roomName }: I
           {error}
         </p>
       )}
-      <p className="mt-4 text-center text-xs text-ink-muted">Invite code {code}</p>
     </Card>
   );
 }

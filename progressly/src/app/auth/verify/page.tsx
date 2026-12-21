@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
-import { checkOnboardingStatus } from "@/app/onboarding/actions";
 import { getSupabaseBrowserClient } from "@/lib/supabase-client";
 
 export default function VerifyAuthPage() {
@@ -24,22 +23,7 @@ export default function VerifyAuthPage() {
         return;
       }
 
-      setStatus("Checking onboarding status...");
-
-      // 2. Check onboarding status via server action
-      try {
-        const hasCompletedOnboarding = await checkOnboardingStatus();
-        
-        if (hasCompletedOnboarding) {
-          router.replace("/dashboard");
-        } else {
-          router.replace("/onboarding");
-        }
-      } catch (error) {
-        console.error("Error checking status:", error);
-        // Fallback to dashboard if check fails
-        router.replace("/dashboard");
-      }
+      router.replace("/dashboard");
     };
 
     verify();

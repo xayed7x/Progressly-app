@@ -9,6 +9,7 @@ import { SubjectPicker } from './SubjectPicker';
 import { HoursStepper } from './HoursStepper';
 import { quickSetupRequest } from '@/hooks/useStudy';
 import { DEFAULT_QUICK_SUBJECTS, type SetupPrefill } from '@/lib/study';
+import { TIMER_CHANGED_EVENT } from './FocusTimer';
 import type { ChallengeView } from '@/lib/types';
 
 interface QuickSetupProps {
@@ -27,6 +28,13 @@ interface QuickSetupProps {
    * 'default' = first-time setup (creates a sprint when none is active).
    */
   mode?: 'default' | 'attach' | 'new';
+  /**
+   * First run (brand-new user, possibly invited): subjects + daily target + one "Start studying"
+   * button. Saves, creates the sprint and starts the timer on the first subject.
+   */
+  firstRun?: boolean;
+  /** Success line shown on top, e.g. "You and Zayed are now study buddies". */
+  welcome?: string | null;
 }
 
 const BLANK: SetupPrefill = { hours: 6, subjects: DEFAULT_QUICK_SUBJECTS, examDate: '' };
@@ -38,7 +46,7 @@ const COPY = {
 } as const;
 
 /** One screen: how long, until when, which subjects. The 100-day sprint is created behind the scenes. */
-export function QuickSetup({ open, onOpenChange, displayName, onDone, onAdvanced, initial, mode = 'default' }: QuickSetupProps) {
+export function QuickSetup({ open, onOpenChange, displayName, onDone, onAdvanced, initial, mode = 'default', firstRun = false, welcome = null }: QuickSetupProps) {
   const start = initial ?? BLANK;
   const [hours, setHours] = useState(start.hours);
   const [examDate, setExamDate] = useState(start.examDate);
@@ -57,7 +65,7 @@ export function QuickSetup({ open, onOpenChange, displayName, onDone, onAdvanced
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const copy = COPY[mode];
+  const copy = firstRun ? { title: 'Quick setup', cta: 'Start studying', busy: 'Starting…' } : COPY[mode];
 
   const submit = async () => {
     if (saving) return;
@@ -70,13 +78,17 @@ export function QuickSetup({ open, onOpenChange, displayName, onDone, onAdvanced
         subjects,
         display_name: displayName || undefined,
         ...(mode === 'new' ? { new_plan: true } : {}),
+        ...(firstRun ? { start_timer: true } : {}),
       });
-      // Only hand back a challenge when a NEW one was created; attaching leaves the current one alone.
-      await onDone(res.created_plan ? res.challenge : null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save your setup. Please try again.');
-    } finally {
+      // Saved. Close right away and refresh Home in the background: the sheet must never wait on a refresh.
       setSaving(false);
+      onOpenChange(false);
+      if (res.timer_started) window.dispatchEvent(new Event(TIMER_CHANGED_EVENT));
+      // Only hand back a challenge when a NEW one was created; attaching leaves the current one alone.
+      void Promise.resolve(onDone(res.created_plan ? res.challenge : null)).catch(() => undefined);
+    } catch (e) {
+      setSaving(false);
+      setError(e instanceof Error ? e.message : 'Could not save your setup. Please try again.');
     }
   };
 
@@ -85,9 +97,14 @@ export function QuickSetup({ open, onOpenChange, displayName, onDone, onAdvanced
       open={open}
       onOpenChange={onOpenChange}
       title={copy.title}
-      description="20 seconds. You can change everything later."
+      description={firstRun ? 'Pick your subjects and a daily target. You can change it later.' : '20 seconds. You can change everything later.'}
     >
       <div className="space-y-6">
+        {welcome && (
+          <p role="status" className="rounded-xl bg-success/10 px-4 py-3 text-sm font-semibold text-success">
+            {welcome}
+          </p>
+        )}
         <section aria-labelledby="qs-hours">
           <Label id="qs-hours" className="mb-2 block text-sm font-semibold text-ink">
             How much do you want to study each day?
@@ -102,12 +119,14 @@ export function QuickSetup({ open, onOpenChange, displayName, onDone, onAdvanced
           <SubjectPicker value={subjects} onChange={setSubjects} />
         </section>
 
+        {!firstRun && (
         <section>
           <Label htmlFor="qs-exam" className="mb-2 block text-sm font-semibold text-ink">
             Exam date <span className="font-normal text-ink-muted">(optional)</span>
           </Label>
           <Input id="qs-exam" type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} className="bg-surface" />
         </section>
+        )}
 
         {error && (
           <p role="alert" className="rounded-xl bg-warning/10 px-4 py-3 text-sm text-warning">
@@ -119,13 +138,15 @@ export function QuickSetup({ open, onOpenChange, displayName, onDone, onAdvanced
           <Button size="lg" className="w-full" onClick={submit} disabled={saving || subjects.length === 0}>
             {saving ? copy.busy : copy.cta}
           </Button>
-          <button
-            type="button"
-            onClick={onAdvanced}
-            className="flex min-h-[44px] w-full items-center justify-center text-sm font-semibold text-ink-muted hover:text-ink"
-          >
-            Advanced setup
-          </button>
+          {!firstRun && (
+            <button
+              type="button"
+              onClick={onAdvanced}
+              className="flex min-h-[44px] w-full items-center justify-center text-sm font-semibold text-ink-muted hover:text-ink"
+            >
+              Advanced setup
+            </button>
+          )}
         </div>
       </div>
     </BottomSheet>

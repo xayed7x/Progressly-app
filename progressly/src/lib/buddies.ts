@@ -68,3 +68,46 @@ export function safeNextPath(value: string | undefined): string | null {
   }
   return /^\/invite\/[A-Za-z0-9]{6}$/.test(path) ? path : null;
 }
+
+/** The inviter's first name when it is plain Latin (the share card and invite page cannot render Bangla glyphs reliably). */
+export function latinFirstName(name: string | null | undefined): string {
+  const first = (name ?? '').trim().split(/\s+/)[0] ?? '';
+  return /^[A-Za-z][A-Za-z.'-]{0,23}$/.test(first) ? first : '';
+}
+
+/** Full invite link with the context the invite page shows (who, day, minutes today). */
+export function buildInviteUrl(
+  origin: string,
+  code: string,
+  opts: { dayNumber: number | null; studiedMinutes: number; firstName?: string | null }
+): string {
+  const params = new URLSearchParams();
+  if (opts.dayNumber !== null) params.set('d', String(opts.dayNumber));
+  params.set('m', String(Math.max(0, Math.round(opts.studiedMinutes))));
+  const n = latinFirstName(opts.firstName);
+  if (n) params.set('n', n);
+  return `${origin}/invite/${code}?${params.toString()}`;
+}
+
+/** Reads the optional d/m/n params of an invite link, dropping anything malformed. */
+export function parseInviteContext(q: { d?: string; m?: string; n?: string }): {
+  name: string;
+  minutes: number | null;
+  day: number | null;
+} {
+  const int = (v: string | undefined, max: number) => {
+    const x = Number(v);
+    return v !== undefined && /^\d{1,5}$/.test(v) && x >= 0 && x <= max ? x : null;
+  };
+  return { name: latinFirstName(q.n), minutes: int(q.m, 1440), day: int(q.d, 365) };
+}
+
+/** Ids of buddies the user has not seen before. `known === null` = first visit: nobody is "new". */
+export function newBuddyNames(
+  known: readonly string[] | null,
+  current: readonly { buddy_id: string; display_name: string }[]
+): string[] {
+  if (known === null) return [];
+  const seen = new Set(known);
+  return current.filter((b) => !seen.has(b.buddy_id)).map((b) => b.display_name);
+}

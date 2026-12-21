@@ -101,6 +101,21 @@ export interface SetupPrefill {
   examDate: string;
 }
 
+/** Obvious life categories that are never a study subject (never prefilled in Quick Setup). */
+const NON_STUDY_RE =
+  /\b(youtube|social media|sleep|sleeping|eating|nutrition|work|family|leisure|transportation|chores?|personal time|health|fitness|spiritual)\b/i;
+
+export function isNonStudyName(name: string): boolean {
+  return NON_STUDY_RE.test(name);
+}
+
+/** True for a brand-new user: study tables exist, no profile and no plan at all. Home opens Quick Setup for them. */
+export function isFirstRun(
+  data: { study_available: boolean; study: unknown | null; challenge?: unknown | null } | null | undefined
+): boolean {
+  return !!data && data.study_available && !data.study && !data.challenge;
+}
+
 /**
  * What Quick Setup starts with for someone who already has a plan:
  *  - daily target = the active challenge's Study commitment (else 6h);
@@ -121,7 +136,9 @@ export function studySetupPrefill(
     return { hours: h, subjects: profile.subjects, examDate: profile.exam_date ?? '' };
   }
   const builtIn = new Set(defaultActivityCategories.map((n) => n.toLowerCase()));
-  const own = categories.map((c) => c.name).filter((n) => !builtIn.has(n.trim().toLowerCase()));
+  const own = categories
+    .map((c) => c.name)
+    .filter((n) => !builtIn.has(n.trim().toLowerCase()) && !isNonStudyName(n));
   const subjects = normalizeSubjects(own);
 
   const minutes = challenge && challenge.state !== 'completed' ? studyTargetMinutes(challenge.commitments, date) : null;
