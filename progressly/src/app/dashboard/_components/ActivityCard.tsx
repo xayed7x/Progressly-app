@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Pencil, CloudOff, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import type { ActivityReadWithCategory } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import {
@@ -93,9 +93,8 @@ export default function ActivityCard({
                 <span className="truncate">· {activity.category.name}</span>
               )}
               {isPendingSync && (
-                <span title="Waiting to sync" className="inline-flex items-center gap-1 text-warning">
-                  <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="sr-only">Waiting to sync</span>
+                <span className="rounded-md bg-warning/15 px-1.5 py-0.5 text-xs font-semibold text-warning">
+                  Saving…
                 </span>
               )}
             </p>
