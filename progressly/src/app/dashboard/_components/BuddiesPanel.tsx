@@ -14,6 +14,7 @@ import {
 } from '@/hooks/useStudy';
 import { buildInviteUrl, buildShareLinks, parseInviteInput } from '@/lib/buddies';
 import { formatMinutes } from '@/lib/format';
+import { requestPushOffer } from '@/lib/push/client';
 import type { BuddiesPayload } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -82,6 +83,7 @@ export function BuddiesPanel({
       await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
+      requestPushOffer(); // right after inviting a friend: a good moment to offer notifications
     } catch {
       say('error', 'Could not copy. Select the link and copy it by hand.');
     }
@@ -91,6 +93,7 @@ export function BuddiesPanel({
     if (!links) return;
     try {
       await navigator.share({ title: 'Study with me on Progressly', text: links.text, url: links.url });
+      requestPushOffer();
     } catch {
       /* cancelled */
     }

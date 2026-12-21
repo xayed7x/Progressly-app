@@ -43,6 +43,8 @@ import { apiFetch, fetcher } from '@/lib/fetcher';
 import { isStudyCategory, studiedMinutes, studyTargetMinutes, studySetupPrefill, isFirstRun, isNonStudyName, DEFAULT_QUICK_SUBJECTS, type SetupPrefill } from '@/lib/study';
 import { newBuddyNames } from '@/lib/buddies';
 import { useToast } from '@/hooks/use-toast';
+import { PushPrompt } from './_components/PushPrompt';
+import { requestPushOffer } from '@/lib/push/client';
 import { addDays as addCalendarDays, diffDays } from '@/lib/time';
 import { challengeDayNumber } from '@/lib/challenge';
 import type {
@@ -209,6 +211,8 @@ export default function DashboardClientPage() {
 
   const handleActivityLogged = (newActivity?: ActivityReadWithCategory) => {
     setOptimisticActivities([]);
+    // First finished session: the right moment to offer notifications (the card checks it is not already on).
+    if (newActivity) requestPushOffer();
     if (data && newActivity && typeof newActivity.id === 'number') {
       mutate(
         {
@@ -307,6 +311,8 @@ export default function DashboardClientPage() {
           challengeCompleted={!!completedChallenge}
           onEndDay={() => setShowEndDaySheet(true)}
         />
+
+        <PushPrompt />
 
         <StudySetupCard data={data} onStart={startSetup} />
 

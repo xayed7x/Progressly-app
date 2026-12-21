@@ -152,7 +152,7 @@ export function StudySettings({ onSetupProfile }: { onSetupProfile: () => void }
   );
 }
 
-function Switch({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
+export function Switch({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <button
       type="button"

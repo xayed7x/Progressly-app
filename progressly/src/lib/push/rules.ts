@@ -1,0 +1,124 @@
+/**
+ * Pure notification rules: when we may notify someone, and what counts as "worth a nudge".
+ * No I/O here, so every rule is unit-tested.
+ */
+export type PushType = 'buddy_live' | 'buddy_joined' | 'evening_reminder' | 'forgotten_timer';
+
+export const PUSH_TYPES: readonly PushType[] = ['buddy_live', 'buddy_joined', 'evening_reminder', 'forgotten_timer'];
+
+/** No notifications between 23:00 and 07:00 in the RECEIVER's timezone. */
+export const QUIET_START_HOUR = 23;
+export const QUIET_END_HOUR = 7;
+/** At most this many notifications per user per local day (all types together). */
+export const MAX_PER_DAY = 3;
+/** "Buddy started studying": at most 1 per buddy per 3 hours. */
+export const BUDDY_LIVE_COOLDOWN_MS = 3 * 3600 * 1000;
+/** A timer running longer than this gets a "forgot to stop it?" nudge. */
+export const FORGOTTEN_AFTER_MS = 3 * 3600 * 1000;
+/** ...but a timer older than this is stale, not forgotten-today. */
+export const FORGOTTEN_MAX_MS = 16 * 3600 * 1000;
+/** The evening reminder fires when the local time is in [reminder time, reminder time + this). */
+export const EVENING_WINDOW_MINUTES = 30;
+/** Remind only when less than this share of the day's target is done. */
+export const EVENING_BELOW_RATIO = 0.5;
+
+export interface PushPrefs {
+  enabled: boolean;
+  buddy_live: boolean;
+  buddy_joined: boolean;
+  evening_reminder: boolean;
+  forgotten_timer: boolean;
+  /** "HH:MM" in the user's timezone. */
+  evening_time: string;
+}
+
+export const DEFAULT_PREFS: PushPrefs = {
+  enabled: true,
+  buddy_live: true,
+  buddy_joined: true,
+  evening_reminder: true,
+  forgotten_timer: true,
+  evening_time: '19:00',
+};
+
+/** The user's local calendar date ("YYYY-MM-DD") and minutes since local midnight. */
+export function localParts(now: Date, timeZone: string): { dateKey: string; minutes: number } {
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).formatToParts(now);
+  } catch {
+    return localParts(now, 'UTC');
+  }
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '0';
+  return {
+    dateKey: `${get('year')}-${get('month')}-${get('day')}`,
+    minutes: Number(get('hour')) * 60 + Number(get('minute')),
+  };
+}
+
+export function isQuietHours(now: Date, timeZone: string): boolean {
+  const hour = Math.floor(localParts(now, timeZone).minutes / 60);
+  return hour >= QUIET_START_HOUR || hour < QUIET_END_HOUR;
+}
+
+export function parseClock(value: string): number | null {
+  const m = /^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(value.trim());
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+export type BlockReason = 'disabled' | 'type_off' | 'quiet_hours' | 'daily_cap' | 'cooldown';
+
+export function canNotify(input: {
+  type: PushType;
+  prefs: PushPrefs;
+  now: Date;
+  timeZone: string;
+  /** Notifications already sent today (receiver's local day). */
+  sentToday: number;
+  /** When the same (type, ref) was last sent to this user, if ever. */
+  lastRefAt?: Date | null;
+}): { ok: true } | { ok: false; reason: BlockReason } {
+  if (!input.prefs.enabled) return { ok: false, reason: 'disabled' };
+  if (!input.prefs[input.type]) return { ok: false, reason: 'type_off' };
+  if (isQuietHours(input.now, input.timeZone)) return { ok: false, reason: 'quiet_hours' };
+  if (input.sentToday >= MAX_PER_DAY) return { ok: false, reason: 'daily_cap' };
+  if (
+    input.type === 'buddy_live' &&
+    input.lastRefAt &&
+    input.now.getTime() - input.lastRefAt.getTime() < BUDDY_LIVE_COOLDOWN_MS
+  ) {
+    return { ok: false, reason: 'cooldown' };
+  }
+  return { ok: true };
+}
+
+/** Evening reminder: inside the reminder window AND today's studied time is below 50% of the target. */
+export function shouldSendEvening(input: {
+  now: Date;
+  timeZone: string;
+  eveningTime: string;
+  studiedMinutes: number;
+  targetMinutes: number;
+}): boolean {
+  if (input.targetMinutes <= 0) return false;
+  const at = parseClock(input.eveningTime);
+  if (at === null) return false;
+  const { minutes } = localParts(input.now, input.timeZone);
+  if (minutes < at || minutes >= at + EVENING_WINDOW_MINUTES) return false;
+  return input.studiedMinutes < input.targetMinutes * EVENING_BELOW_RATIO;
+}
+
+/** Forgotten timer: running for 3 hours or more (but not absurdly long). */
+export function shouldSendForgotten(timerStart: Date | null, now: Date): boolean {
+  if (!timerStart || Number.isNaN(timerStart.getTime())) return false;
+  const running = now.getTime() - timerStart.getTime();
+  return running >= FORGOTTEN_AFTER_MS && running <= FORGOTTEN_MAX_MS;
+}

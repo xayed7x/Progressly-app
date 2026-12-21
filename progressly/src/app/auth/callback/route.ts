@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { parseInviteInput, safeNextPath } from '@/lib/buddies';
 import { postSignInPath } from '@/lib/post-signin';
-import { acceptCode, type AcceptResult } from '@/server/buddies';
+import { acceptCodeAndNotify, type AcceptResult } from '@/server/buddies';
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
       let accept: AcceptResult | null = null;
       if (inviteCode) {
         try {
-          accept = await acceptCode(supabase, inviteCode);
+          accept = await acceptCodeAndNotify(supabase, data.session.user.id, inviteCode);
         } catch {
           console.error('[auth] invite auto-accept failed');
         }

@@ -15,6 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useInstallPrompt } from "@/hooks/useInstallPrompt";
 import { IOS_INSTALL_HINT } from "../_components/InstallBanner";
 import { StudySettings } from "./StudySettings";
+import { NotificationSettings } from "./NotificationSettings";
 import { QuickSetup } from "../dashboard/_components/QuickSetup";
 import { ChallengeSetup } from "../dashboard/_components/ChallengeSetup";
 import { useDashboard, createChallengeRequest } from "@/hooks/useDashboard";
@@ -302,6 +303,8 @@ export default function SettingsPage() {
       </Group>
 
       <StudySettings onSetupProfile={openProfileSetup} />
+
+      <NotificationSettings />
 
       {/* 100-day sprint */}
       <section aria-labelledby="sprint-h">

@@ -1,5 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
+import { after } from 'next/server';
+import { isPushConfigured, listBuddyIds, notifyInviterJoined } from './push';
 import type { Ctx } from './context';
 import { ApiError, badRequest, unwrap } from './errors';
 import { getEffectiveDate } from './effective-date';
@@ -92,6 +94,20 @@ export async function acceptInvite(ctx: Ctx, input: unknown): Promise<AcceptResu
   const code = parsed.success ? parseInviteInput(parsed.data.code) : null;
   if (!code) return { status: 'invalid', inviter_name: null, room_id: null };
   return acceptCode(ctx.supabase, code);
+}
+
+/** Accepts a code and, when a NEW buddy was created, tells the inviter ("Rafi joined!"). */
+export async function acceptCodeAndNotify(supabase: Ctx['supabase'], userId: string, code: string): Promise<AcceptResult> {
+  const before = isPushConfigured() ? await listBuddyIds(supabase).catch(() => []) : [];
+  const result = await acceptCode(supabase, code);
+  if (result.status === 'connected') {
+    try {
+      after(() => notifyInviterJoined(supabase, userId, before));
+    } catch {
+      void notifyInviterJoined(supabase, userId, before); // outside a request scope (tests)
+    }
+  }
+  return result;
 }
 
 /** Accepts a validated code with the signed-in client (also used right after OAuth, before a Ctx exists). */
