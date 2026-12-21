@@ -1,13 +1,11 @@
 'use client';
 
-import { useMemo } from 'react';
-import { BookOpen } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import type { ActivityReadWithCategory } from '@/lib/types';
-import { Skeleton } from '@/components/ui/skeleton';
-import { EmptyState } from '@/components/ui/empty-state';
-import { Button } from '@/components/ui/button';
 import { formatMinutes } from '@/lib/format';
 import { durationMinutes } from '@/lib/time';
+import { cn } from '@/lib/utils';
 import ActivityList from './ActivityList';
 
 interface TodayTimelineProps {
@@ -30,13 +28,10 @@ function totalOf(list: ActivityReadWithCategory[]): number {
   return t;
 }
 
-export function TodayTimeline({
-  activities,
-  optimisticActivities,
-  isLoading,
-  onActivityUpdated,
-  onStartTimer,
-}: TodayTimelineProps) {
+/** Collapsed by default: one line with the count and total; tap to open the full timeline. */
+export function TodayTimeline({ activities, optimisticActivities, isLoading, onActivityUpdated }: TodayTimelineProps) {
+  const [open, setOpen] = useState(false);
+
   const sorted = useMemo(() => {
     const all = [...optimisticActivities, ...activities];
     return all.sort((a, b) => {
@@ -47,41 +42,38 @@ export function TodayTimeline({
   }, [activities, optimisticActivities]);
 
   const total = useMemo(() => totalOf(sorted), [sorted]);
+  const n = sorted.length;
 
   return (
-    <section aria-labelledby="timeline-heading">
-      <div className="mb-3 flex items-end justify-between">
-        <h2 id="timeline-heading" className="text-lg font-bold text-ink">
-          Today&apos;s timeline
-        </h2>
-        {!isLoading && sorted.length > 0 && (
-          <p className="tnum text-sm text-ink-muted">
-            <span className="font-bold text-ink">{formatMinutes(total)}</span> tracked
-          </p>
-        )}
-      </div>
-
-      {isLoading ? (
-        <div className="space-y-3" aria-busy="true">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-14 w-full" />
-          ))}
+    <section aria-labelledby="timeline-heading" className="rounded-3xl bg-surface shadow-[inset_0_0_0_1px_var(--line)]">
+      <h2 id="timeline-heading" className="m-0">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-controls="timeline-panel"
+          disabled={isLoading || n === 0}
+          className="flex min-h-[56px] w-full items-center justify-between gap-3 rounded-3xl px-5 text-left disabled:cursor-default"
+        >
+          <span className="text-[15px] font-bold text-ink">Today&apos;s sessions</span>
+          <span className="tnum flex items-center gap-2 text-sm text-ink-muted">
+            {n === 0 ? (
+              'None yet'
+            ) : (
+              <>
+                {n} · <span className="font-bold text-ink">{formatMinutes(total)}</span>
+              </>
+            )}
+            {n > 0 && (
+              <ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} aria-hidden="true" />
+            )}
+          </span>
+        </button>
+      </h2>
+      {open && n > 0 && (
+        <div id="timeline-panel" className="px-5 pb-3 pt-1">
+          <ActivityList activities={sorted} onActivityUpdated={onActivityUpdated} />
         </div>
-      ) : sorted.length === 0 ? (
-        <div className="rounded-3xl bg-surface shadow-[inset_0_0_0_1px_var(--line)]">
-          <EmptyState
-            icon={<BookOpen aria-hidden="true" />}
-            title="Your day is a blank page"
-            description="Start a focus session and it will show up here, one block at a time."
-            action={
-              <Button onClick={onStartTimer} variant="secondary">
-                Start studying
-              </Button>
-            }
-          />
-        </div>
-      ) : (
-        <ActivityList activities={sorted} onActivityUpdated={onActivityUpdated} />
       )}
     </section>
   );

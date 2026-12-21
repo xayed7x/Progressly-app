@@ -14,6 +14,7 @@ import { formatMinutes } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { useInstallPrompt } from "@/hooks/useInstallPrompt";
 import { IOS_INSTALL_HINT } from "../_components/InstallBanner";
+import { StudySettings } from "./StudySettings";
 import { defaultActivityCategories, defaultCategoryHexColors } from "@/lib/constants";
 import {
   getCategories, createCategory, updateCategory, deleteCategory,
@@ -279,6 +280,8 @@ export default function SettingsPage() {
           </div>
         </div>
       </Group>
+
+      <StudySettings />
 
       {/* 100-day sprint */}
       <section aria-labelledby="sprint-h">

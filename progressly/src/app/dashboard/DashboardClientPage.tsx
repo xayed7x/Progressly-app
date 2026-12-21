@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * Home: four blocks only.
- *   1. Today header   2. Focus timer   3. Today's timeline   4. 100-day grid
+ * Home, top to bottom:
+ *   1. Today vs target (+ study buddies' bars)   2. One Start button (subject chips)
+ *   3. Today's sessions (collapsed)               4. 7-day streak strip -> full 100-day grid in a sheet
  * Everything else (pie chart, rings, quick stats, calendar) lives in Analytics.
  *
  * Data fetching and mutations are unchanged: useDashboard(), logActivity(),
@@ -12,7 +13,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import { parseISO, addDays, format } from 'date-fns';
-import { Moon } from 'lucide-react';
+import { Moon, Target } from 'lucide-react';
 
 // NOT RENDERED ON PURPOSE: DailyCoachInsight (needs a real AI endpoint), PatternInsights
 // (pattern detection is never run) and VoiceLogging (not functional yet). Keep them
@@ -24,14 +25,22 @@ import { TodayHeader } from './_components/TodayHeader';
 import { FocusTimer } from './_components/FocusTimer';
 import { TodayTimeline } from './_components/TodayTimeline';
 import { HundredDayGrid } from './_components/HundredDayGrid';
+import { StudyOverview } from './_components/StudyOverview';
+import { StreakStrip } from './_components/StreakStrip';
+import { QuickSetup } from './_components/QuickSetup';
+import { TargetSheet } from './_components/TargetSheet';
+import { BuddiesSheet } from './_components/BuddiesSheet';
+import { InstallBanner } from '../_components/InstallBanner';
 import { DaySummarySheet } from './_components/DaySummarySheet';
 import { AddSessionSheet } from './_components/AddSessionSheet';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { useDashboard, useActivitiesForDate, createChallengeRequest } from '@/hooks/useDashboard';
+import { useBuddies } from '@/hooks/useStudy';
 import { useUser } from '@/components/AuthProvider';
 import { apiFetch, fetcher } from '@/lib/fetcher';
-import { studiedMinutes, studyTargetMinutes } from '@/lib/study';
+import { isStudyCategory, studiedMinutes, studyTargetMinutes } from '@/lib/study';
+import { addDays as addCalendarDays, diffDays } from '@/lib/time';
 import { challengeDayNumber } from '@/lib/challenge';
 import type {
   ActivityDto,
@@ -57,6 +66,12 @@ export default function DashboardClientPage() {
   const [isEndingDay, setIsEndingDay] = useState(false);
   const [addSessionDate, setAddSessionDate] = useState<string | null>(null);
   const [summary, setSummary] = useState<{ date: string; dayNumber: number } | null>(null);
+  const [showQuickSetup, setShowQuickSetup] = useState(false);
+  const [showAllDays, setShowAllDays] = useState(false);
+  const [showBuddies, setShowBuddies] = useState(false);
+  const [targetSheet, setTargetSheet] = useState<'today' | 'tomorrow' | null>(null);
+  const [runningSession, setRunningSession] = useState<{ name: string; startTime: string } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
 
   // The server decides which wake-to-wake day the user is living (in THEIR timezone).
   const effectiveDate = data?.effective_date ?? null;
@@ -88,6 +103,17 @@ export default function DashboardClientPage() {
     if (!data || !summary) return [];
     return summaryInWindow ? data.activities.filter((a) => a.effective_date === summary.date) : (olderDay ?? []);
   }, [data, summary, summaryInWindow, olderDay]);
+
+  const study = data?.study ?? null;
+  const subjects = useMemo(() => study?.profile.subjects ?? [], [study]);
+  const studyAvailable = data?.study_available ?? false;
+  const { data: buddies, mutate: mutateBuddies } = useBuddies(!!data && studyAvailable);
+
+  // Keeps "studying now" durations and the running session's minutes fresh.
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
 
   const challenge = data?.challenge ?? null;
   const activeChallenge = challenge && challenge.state === 'active' ? challenge : null;
@@ -148,6 +174,17 @@ export default function DashboardClientPage() {
     ]);
   };
 
+  const handleQuickSetupDone = async (created: ChallengeView | null) => {
+    setShowQuickSetup(false);
+    if (created) await afterPlanCreated(created);
+    else await mutate();
+    await mutateBuddies();
+  };
+
+  const refreshStudy = async () => {
+    await Promise.all([mutate(), mutateBuddies()]);
+  };
+
   const scrollToTimer = () => {
     document.getElementById('focus-timer')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
@@ -160,54 +197,154 @@ export default function DashboardClientPage() {
   const firstName = displayName.split(' ')[0];
 
   const dayNumber = activeChallenge ? challengeDayNumber(activeChallenge, effectiveDate) : null;
-  const studied = studiedMinutes(todaysActivities) + studiedMinutes(optimisticActivities.filter((a) => !!a.category));
-  const target = activeChallenge ? studyTargetMinutes(activeChallenge.commitments, effectiveDate) : null;
+  const liveMinutes =
+    runningSession && isStudyCategory(runningSession.name, subjects)
+      ? Math.max(0, Math.floor((now - Date.parse(runningSession.startTime)) / 60000))
+      : 0;
+  const studiedBase =
+    studiedMinutes(todaysActivities, subjects) +
+    studiedMinutes(optimisticActivities.filter((a) => !!a.category), subjects);
+  const studied = studiedBase + liveMinutes;
+  const target = study
+    ? study.today_target_minutes
+    : activeChallenge
+      ? studyTargetMinutes(activeChallenge.commitments, effectiveDate)
+      : null;
+  const daysToExam = study?.profile.exam_date ? diffDays(effectiveDate, study.profile.exam_date) : null;
+  const lastCategoryName =
+    todaysActivities.length > 0
+      ? todaysActivities.reduce((a, b) => (b.id > a.id ? b : a)).category?.name ?? null
+      : null;
+  const hasPlan = !!study || !!activeChallenge;
   const commitmentProgress: Record<string, CommitmentProgress> = {};
 
+  // Without the study tables (migration not applied) the setup falls back to the full wizard.
+  const startSetup = () => (studyAvailable ? setShowQuickSetup(true) : setShowChallengeSetup(true));
+
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pb-8 pt-6 md:px-8 md:pt-10">
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-10">
-        <div className="space-y-6">
-          <TodayHeader
-            firstName={firstName}
-            timeZone={data.timezone}
-            dayNumber={dayNumber}
-            totalDays={activeChallenge?.duration_days ?? 100}
-            challengeCompleted={!!completedChallenge}
+    <div className="mx-auto w-full max-w-xl px-4 pb-8 pt-6 md:px-6 md:pt-10">
+      <div className="space-y-4">
+        <InstallBanner />
+
+        <TodayHeader
+          firstName={study?.profile.display_name?.split(' ')[0] || firstName}
+          timeZone={data.timezone}
+          dayNumber={dayNumber}
+          totalDays={activeChallenge?.duration_days ?? 100}
+          challengeCompleted={!!completedChallenge}
+          onEndDay={() => setShowEndDaySheet(true)}
+        />
+
+        {hasPlan ? (
+          <StudyOverview
             studiedMinutes={studied}
             targetMinutes={target}
-            onEndDay={() => setShowEndDaySheet(true)}
-            onStartChallenge={() => setShowChallengeSetup(true)}
+            daysToExam={daysToExam}
+            buddies={buddies?.summaries ?? []}
+            buddiesAvailable={studyAvailable && !!study}
+            now={now}
+            runningNow={liveMinutes > 0 || (!!runningSession && isStudyCategory(runningSession.name, subjects))}
+            tomorrowTarget={study ? study.tomorrow_target_minutes : null}
+            onEditToday={() => (study ? setTargetSheet('today') : startSetup())}
+            onEditTomorrow={() => (study ? setTargetSheet('tomorrow') : startSetup())}
+            onOpenBuddies={() => setShowBuddies(true)}
           />
+        ) : (
+          <section className="rounded-3xl bg-surface p-5 shadow-[inset_0_0_0_1px_var(--line)]">
+            <h2 className="text-lg font-extrabold text-ink">Study every day. Fill 100 squares.</h2>
+            <p className="mt-1 text-sm text-ink-muted">
+              Pick your subjects and a daily target. Takes 20 seconds, and you can study with friends.
+            </p>
+            <Button className="mt-4 w-full" size="lg" onClick={startSetup}>
+              <Target aria-hidden="true" />
+              {completedChallenge ? 'Start a new 100 days' : 'Set up my study plan'}
+            </Button>
+          </section>
+        )}
 
-          <FocusTimer
-            categories={sortedCategories}
-            selectedDate={parseISO(effectiveDate)}
-            lastEndTime={lastEndTime}
-            onActivityLogged={handleActivityLogged}
-            addOptimisticActivity={addOptimisticActivity}
-            onAddPastSession={() => setAddSessionDate(effectiveDate)}
-            onLogGap={() => setAddSessionDate(effectiveDate)}
-          />
+        <FocusTimer
+          categories={sortedCategories}
+          selectedDate={parseISO(effectiveDate)}
+          lastEndTime={lastEndTime}
+          onActivityLogged={handleActivityLogged}
+          addOptimisticActivity={addOptimisticActivity}
+          onAddPastSession={() => setAddSessionDate(effectiveDate)}
+          onLogGap={() => setAddSessionDate(effectiveDate)}
+          subjects={subjects}
+          showNonStudy={study?.profile.show_non_study ?? false}
+          lastCategoryName={lastCategoryName}
+          onRunningChange={setRunningSession}
+        />
 
-          <TodayTimeline
-            activities={todaysActivities as unknown as ActivityReadWithCategory[]}
-            optimisticActivities={optimisticActivities}
-            isLoading={false}
-            onActivityUpdated={() => mutate()}
-            onStartTimer={scrollToTimer}
-          />
-        </div>
+        <TodayTimeline
+          activities={todaysActivities as unknown as ActivityReadWithCategory[]}
+          optimisticActivities={optimisticActivities}
+          isLoading={false}
+          onActivityUpdated={() => mutate()}
+          onStartTimer={scrollToTimer}
+        />
 
-        <div className="mt-6 lg:sticky lg:top-8 lg:mt-0">
-          <HundredDayGrid
-            challenge={challenge}
-            effectiveDate={effectiveDate}
-            onSelectDay={(date, dayNumber) => setSummary({ date, dayNumber })}
-            onStartChallenge={() => setShowChallengeSetup(true)}
-          />
-        </div>
+        <StreakStrip
+          challenge={challenge}
+          effectiveDate={effectiveDate}
+          streak={data.stats?.current_streak ?? 0}
+          onOpenAll={() => setShowAllDays(true)}
+        />
       </div>
+
+      <BottomSheet
+        open={showAllDays}
+        onOpenChange={setShowAllDays}
+        title={`Your ${challenge?.duration_days ?? 100} days`}
+        description="Tap a day to see what you studied."
+      >
+        <HundredDayGrid
+          challenge={challenge}
+          effectiveDate={effectiveDate}
+          onSelectDay={(date, dayNumber) => {
+            setShowAllDays(false);
+            setSummary({ date, dayNumber });
+          }}
+          onStartChallenge={() => {
+            setShowAllDays(false);
+            startSetup();
+          }}
+          bare
+        />
+      </BottomSheet>
+
+      <QuickSetup
+        open={showQuickSetup}
+        onOpenChange={setShowQuickSetup}
+        displayName={study?.profile.display_name || firstName}
+        onDone={handleQuickSetupDone}
+        onAdvanced={() => {
+          setShowQuickSetup(false);
+          setShowChallengeSetup(true);
+        }}
+      />
+
+      {study && (
+        <TargetSheet
+          open={targetSheet !== null}
+          onOpenChange={(o) => !o && setTargetSheet(null)}
+          which={targetSheet ?? 'today'}
+          date={targetSheet === 'tomorrow' ? addCalendarDays(effectiveDate, 1) : effectiveDate}
+          currentMinutes={targetSheet === 'tomorrow' ? study.tomorrow_target_minutes : study.today_target_minutes}
+          onSaved={refreshStudy}
+        />
+      )}
+
+      <BuddiesSheet
+        open={showBuddies}
+        onOpenChange={setShowBuddies}
+        buddies={buddies}
+        showLiveStatus={study?.profile.show_live_status ?? true}
+        displayName={(study?.profile.display_name || firstName).split(' ')[0]}
+        dayNumber={dayNumber}
+        studiedMinutes={studied}
+        onChanged={refreshStudy}
+      />
 
       <DaySummarySheet
         open={!!summary}

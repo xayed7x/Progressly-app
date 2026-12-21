@@ -38,6 +38,14 @@ interface FocusTimerProps {
   onAddPastSession: () => void;
   /** Open the manual-entry sheet pre-pointed at the gap. */
   onLogGap: () => void;
+  /** The user's study subjects. Empty = not set up yet (legacy chip list). */
+  subjects?: string[];
+  /** Also offer non-study categories (Settings -> "Show other activities"). */
+  showNonStudy?: boolean;
+  /** Category of the most recent session, used to preselect a subject. */
+  lastCategoryName?: string | null;
+  /** Tells the page when a session starts/stops (drives the live bar and tab-wide status). */
+  onRunningChange?: (running: { name: string; startTime: string } | null) => void;
 }
 
 interface RunningActivity {
@@ -54,6 +62,7 @@ interface Chip {
 }
 
 const STORAGE_KEY = 'progressly_running_activity';
+const LAST_SUBJECT_KEY = 'progressly_last_subject';
 const GAP_THRESHOLD_MINUTES = 5;
 const VISIBLE_CHIPS = 6;
 
@@ -65,6 +74,10 @@ export function FocusTimer({
   lastEndTime,
   onAddPastSession,
   onLogGap,
+  subjects = [],
+  showNonStudy = false,
+  lastCategoryName = null,
+  onRunningChange,
 }: FocusTimerProps) {
   const [running, setRunning] = useState<RunningActivity | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -77,7 +90,8 @@ export function FocusTimer({
 
   const [gap, setGap] = useState<{ from: string; to: string; minutes: number } | null>(null);
 
-  // Chips: Study first, then the user's / default subjects, then custom ones.
+  // Chips: the user's study subjects first. Life categories (Sleep, Leisure...) stay hidden
+  // unless the user turned them on in Settings. Without a setup we fall back to the old list.
   const chips = useMemo((): Chip[] => {
     const out: Chip[] = [];
     const seen = new Set<string>();
@@ -93,13 +107,39 @@ export function FocusTimer({
         isUserCategory: !!user,
       });
     };
-    ['Study', 'Skill Development', 'Work'].forEach(push);
-    categories.forEach((c) => push(c.name));
-    defaultActivityCategories.slice(0, 8).forEach(push);
+    if (subjects.length > 0) {
+      subjects.forEach(push);
+      if (showNonStudy) {
+        categories.forEach((c) => push(c.name));
+        defaultActivityCategories.slice(0, 8).forEach(push);
+      }
+    } else {
+      ['Study', 'Skill Development', 'Work'].forEach(push);
+      categories.forEach((c) => push(c.name));
+      defaultActivityCategories.slice(0, 8).forEach(push);
+    }
     return out;
-  }, [categories]);
+  }, [categories, subjects, showNonStudy]);
 
-  const selected = chips.find((c) => c.id === selectedChipId) ?? chips[0] ?? null;
+  // Preselect the last used subject: what the user picked last time, else their latest session.
+  const [lastUsed, setLastUsed] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      setLastUsed(localStorage.getItem(LAST_SUBJECT_KEY));
+    } catch {
+      /* private mode */
+    }
+  }, []);
+  const preferred = useMemo(() => {
+    const want = [lastUsed, lastCategoryName].filter(Boolean).map((n) => n!.toLowerCase());
+    for (const w of want) {
+      const hit = chips.find((c) => c.name.toLowerCase() === w);
+      if (hit) return hit;
+    }
+    return null;
+  }, [chips, lastUsed, lastCategoryName]);
+
+  const selected = chips.find((c) => c.id === selectedChipId) ?? preferred ?? chips[0] ?? null;
   const visibleChips = showAllChips ? chips : chips.slice(0, VISIBLE_CHIPS);
 
   const readLocalTimer = (): RunningActivity | null => {
@@ -170,6 +210,8 @@ export function FocusTimer({
   useEffect(() => {
     if (running) localStorage.setItem(STORAGE_KEY, JSON.stringify(running));
     else localStorage.removeItem(STORAGE_KEY);
+    onRunningChange?.(running ? { name: running.categoryName, startTime: running.startTime } : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running]);
 
   useEffect(() => {
@@ -209,6 +251,12 @@ export function FocusTimer({
       }
     }
     const timer: RunningActivity = { categoryId, categoryName: chip.name, startTime: new Date().toISOString() };
+    try {
+      localStorage.setItem(LAST_SUBJECT_KEY, chip.name);
+      setLastUsed(chip.name);
+    } catch {
+      /* private mode */
+    }
     setRunning(timer);
     syncTimerToBackend(timer);
   }, []);
@@ -321,7 +369,10 @@ export function FocusTimer({
             {running.categoryName}
           </div>
           <div
-            className="tnum mt-3 text-[64px] font-extrabold leading-none tracking-tight text-ink sm:text-[72px]"
+            className={cn(
+              'tnum mt-3 font-extrabold leading-none tracking-tight text-ink',
+              elapsed >= 3600 ? 'text-[40px] sm:text-[56px]' : 'text-[52px] sm:text-[64px]'
+            )}
             role="timer"
             aria-label={`Elapsed ${formatClock(elapsed)}`}
           >
@@ -344,7 +395,7 @@ export function FocusTimer({
         </div>
       ) : (
         <>
-          <h2 className="text-sm font-semibold text-ink-muted">What are you working on?</h2>
+          <h2 className="text-sm font-semibold text-ink-muted">What are you studying?</h2>
           <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Subject">
             {visibleChips.map((chip) => {
               const active = selected?.id === chip.id;
@@ -378,7 +429,7 @@ export function FocusTimer({
 
           <Button size="lg" className="mt-5 h-16 w-full rounded-2xl text-lg" onClick={handleStart} disabled={!selected}>
             <Play className="!size-5 fill-current" aria-hidden="true" />
-            {selected && selected.name.toLowerCase() !== 'study' ? `Start ${selected.name.toLowerCase()}` : 'Start studying'}
+            {selected && selected.name.toLowerCase() !== 'study' ? `Start ${selected.name}` : 'Start studying'}
           </Button>
         </>
       )}
