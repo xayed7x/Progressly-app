@@ -7,6 +7,7 @@
  */
 import { durationMinutes } from '@/lib/time';
 import { commitmentAppliesOn } from '@/lib/challenge';
+import { defaultActivityCategories } from '@/lib/constants';
 import type { Commitment } from '@/lib/types';
 
 const LEGACY_STUDY_NAMES = ['study', 'skill development'];
@@ -79,4 +80,52 @@ export function normalizeSubjects(input: readonly string[]): string[] {
 export function hoursToMinutes(hours: number): number {
   if (!Number.isFinite(hours)) return 0;
   return Math.min(24 * 60, Math.max(0, Math.round(hours * 60)));
+}
+
+// ------------------------------------------------------------------ setup gate
+export const DEFAULT_QUICK_SUBJECTS = ['Physics', 'Chemistry', 'Math'];
+
+/**
+ * True for an existing user: the study tables exist (study_available) but they have
+ * never saved a study profile. They get the "Set up your study profile" card on Home.
+ */
+export function needsStudySetup(
+  data: { study_available: boolean; study: unknown | null } | null | undefined
+): boolean {
+  return !!data && data.study_available && !data.study;
+}
+
+export interface SetupPrefill {
+  hours: number;
+  subjects: string[];
+  examDate: string;
+}
+
+/**
+ * What Quick Setup starts with for someone who already has a plan:
+ *  - daily target = the active challenge's Study commitment (else 6h);
+ *  - subjects = their own categories that are not one of the built-in life categories
+ *    (Sleep, Work, Social Media ...), i.e. the ones they created, like "Physics";
+ *  - exam date empty.
+ * If a study profile already exists it wins over all of that.
+ */
+export function studySetupPrefill(
+  challenge: { state?: string; commitments: Commitment[] } | null | undefined,
+  categories: readonly { name: string }[],
+  date: string,
+  profile?: { subjects: string[]; daily_target_minutes: number; exam_date: string | null } | null
+): SetupPrefill {
+  // A saved profile is the source of truth; the plan/categories only fill in for people without one.
+  if (profile && profile.subjects.length > 0) {
+    const h = profile.daily_target_minutes > 0 ? Math.min(16, Math.max(0.5, profile.daily_target_minutes / 60)) : 6;
+    return { hours: h, subjects: profile.subjects, examDate: profile.exam_date ?? '' };
+  }
+  const builtIn = new Set(defaultActivityCategories.map((n) => n.toLowerCase()));
+  const own = categories.map((c) => c.name).filter((n) => !builtIn.has(n.trim().toLowerCase()));
+  const subjects = normalizeSubjects(own);
+
+  const minutes = challenge && challenge.state !== 'completed' ? studyTargetMinutes(challenge.commitments, date) : null;
+  const hours = minutes ? Math.min(16, Math.max(0.5, Math.round((minutes / 60) * 2) / 2)) : 6;
+
+  return { hours, subjects: subjects.length > 0 ? subjects : DEFAULT_QUICK_SUBJECTS, examDate: '' };
 }

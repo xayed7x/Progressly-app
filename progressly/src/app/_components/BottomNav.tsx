@@ -3,14 +3,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, Sparkles, Settings, BarChart3 } from "lucide-react";
+import { COACH_ENABLED } from "@/lib/features";
 import { motion } from "framer-motion";
 
-const navLinks = [
+const allLinks = [
   { href: "/dashboard", label: "Home", icon: Home },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/chat", label: "Coach", icon: Sparkles },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
+
+// The coach is hidden unless NEXT_PUBLIC_COACH_ENABLED=true.
+const navLinks = allLinks.filter((l) => COACH_ENABLED || l.href !== "/chat");
 
 export default function BottomNav() {
   const pathname = usePathname();

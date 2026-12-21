@@ -88,6 +88,8 @@ export const quickSetupSchema = z.object({
     .transform((v) => v ?? null),
   subjects: z.array(z.string()).min(1, 'Pick at least one subject.').max(MAX_SUBJECTS * 2),
   display_name: z.string().trim().max(40).optional(),
+  /** true = deliberately start a new sprint (retires the active one). Default: attach to the active one. */
+  new_plan: z.boolean().optional(),
 });
 
 export const profileUpdateSchema = z.object({
@@ -169,7 +171,8 @@ async function upsertProfile(ctx: Ctx, patch: Record<string, unknown>): Promise<
 
 /**
  * One-screen setup: daily target + exam date + subjects. Creates the subject
- * categories and (if the user has no active plan) the default 100-day sprint.
+ * categories and (if the user has no active plan, or asks for a new one) the default 100-day sprint.
+ * With an active challenge it only attaches the profile to it: no second challenge is created.
  */
 export async function quickSetup(
   ctx: Ctx,
@@ -192,7 +195,7 @@ export async function quickSetup(
 
   let challenge = (await getCurrentChallenge(ctx)) as ChallengeView | null;
   let created = false;
-  if (!challenge || challenge.state !== 'active') {
+  if (!challenge || challenge.state !== 'active' || parsed.data.new_plan) {
     challenge = await createChallenge(ctx, {
       name: `${DEFAULT_PLAN_DAYS}-day study sprint`,
       duration_days: DEFAULT_PLAN_DAYS,

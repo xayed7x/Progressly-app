@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { SubjectPicker } from './SubjectPicker';
 import { HoursStepper } from './HoursStepper';
 import { quickSetupRequest } from '@/hooks/useStudy';
+import { DEFAULT_QUICK_SUBJECTS, type SetupPrefill } from '@/lib/study';
 import type { ChallengeView } from '@/lib/types';
 
 interface QuickSetupProps {
@@ -18,17 +19,45 @@ interface QuickSetupProps {
   /** Called after the plan exists; the parent refreshes its data. */
   onDone: (challenge: ChallengeView | null) => Promise<void> | void;
   onAdvanced: () => void;
+  /** Starting values (existing users: taken from their current plan). */
+  initial?: SetupPrefill;
+  /**
+   * 'attach'  = save the study profile onto the current challenge (no new sprint).
+   * 'new'     = start a fresh 100-day sprint, retiring the current one.
+   * 'default' = first-time setup (creates a sprint when none is active).
+   */
+  mode?: 'default' | 'attach' | 'new';
 }
 
-const DEFAULT_SUBJECTS = ['Physics', 'Chemistry', 'Math'];
+const BLANK: SetupPrefill = { hours: 6, subjects: DEFAULT_QUICK_SUBJECTS, examDate: '' };
+
+const COPY = {
+  default: { title: 'Set up your study plan', cta: 'Start my 100 days', busy: 'Setting up…' },
+  attach: { title: 'Set up your study profile', cta: 'Save my study profile', busy: 'Saving…' },
+  new: { title: 'Start a new sprint', cta: 'Start a new 100 days', busy: 'Setting up…' },
+} as const;
 
 /** One screen: how long, until when, which subjects. The 100-day sprint is created behind the scenes. */
-export function QuickSetup({ open, onOpenChange, displayName, onDone, onAdvanced }: QuickSetupProps) {
-  const [hours, setHours] = useState(6);
-  const [examDate, setExamDate] = useState('');
-  const [subjects, setSubjects] = useState<string[]>(DEFAULT_SUBJECTS);
+export function QuickSetup({ open, onOpenChange, displayName, onDone, onAdvanced, initial, mode = 'default' }: QuickSetupProps) {
+  const start = initial ?? BLANK;
+  const [hours, setHours] = useState(start.hours);
+  const [examDate, setExamDate] = useState(start.examDate);
+  const [subjects, setSubjects] = useState<string[]>(start.subjects);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Each time the sheet opens, start from the current prefill (the plan may have changed meanwhile).
+  useEffect(() => {
+    if (!open) return;
+    const v = initial ?? BLANK;
+    setHours(v.hours);
+    setExamDate(v.examDate);
+    setSubjects(v.subjects);
+    setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const copy = COPY[mode];
 
   const submit = async () => {
     if (saving) return;
@@ -40,8 +69,10 @@ export function QuickSetup({ open, onOpenChange, displayName, onDone, onAdvanced
         exam_date: examDate || null,
         subjects,
         display_name: displayName || undefined,
+        ...(mode === 'new' ? { new_plan: true } : {}),
       });
-      await onDone(res.challenge);
+      // Only hand back a challenge when a NEW one was created; attaching leaves the current one alone.
+      await onDone(res.created_plan ? res.challenge : null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save your setup. Please try again.');
     } finally {
@@ -53,7 +84,7 @@ export function QuickSetup({ open, onOpenChange, displayName, onDone, onAdvanced
     <BottomSheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Set up your study plan"
+      title={copy.title}
       description="20 seconds. You can change everything later."
     >
       <div className="space-y-6">
@@ -86,7 +117,7 @@ export function QuickSetup({ open, onOpenChange, displayName, onDone, onAdvanced
 
         <div className="space-y-2">
           <Button size="lg" className="w-full" onClick={submit} disabled={saving || subjects.length === 0}>
-            {saving ? 'Setting up…' : 'Start my 100 days'}
+            {saving ? copy.busy : copy.cta}
           </Button>
           <button
             type="button"

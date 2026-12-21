@@ -5,6 +5,8 @@ interface TableFixture {
   rows?: unknown[];
   /** Row returned by update(...).select().single(). */
   updated?: unknown;
+  /** Row returned by insert/upsert(...).select().single() (falls back to rows[0]). */
+  inserted?: unknown;
 }
 
 export interface FakeSupabase {
@@ -38,7 +40,12 @@ export function fakeSupabase(
       };
     }
     const first = () => ({
-      data: mode === 'update' ? (fixture.updated ?? null) : ((fixture.rows ?? [])[0] ?? null),
+      data:
+        mode === 'update'
+          ? (fixture.updated ?? null)
+          : mode === 'insert' && fixture.inserted !== undefined
+            ? fixture.inserted
+            : ((fixture.rows ?? [])[0] ?? null),
       error: null,
     });
     builder.single = () => Promise.resolve(first());

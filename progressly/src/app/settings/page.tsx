@@ -15,6 +15,10 @@ import { useToast } from "@/hooks/use-toast";
 import { useInstallPrompt } from "@/hooks/useInstallPrompt";
 import { IOS_INSTALL_HINT } from "../_components/InstallBanner";
 import { StudySettings } from "./StudySettings";
+import { QuickSetup } from "../dashboard/_components/QuickSetup";
+import { ChallengeSetup } from "../dashboard/_components/ChallengeSetup";
+import { useDashboard, createChallengeRequest } from "@/hooks/useDashboard";
+import { studySetupPrefill } from "@/lib/study";
 import { defaultActivityCategories, defaultCategoryHexColors } from "@/lib/constants";
 import {
   getCategories, createCategory, updateCategory, deleteCategory,
@@ -70,6 +74,11 @@ export default function SettingsPage() {
   const [isEditingChallengeName, setIsEditingChallengeName] = useState(false);
   const [editedChallengeName, setEditedChallengeName] = useState("");
   
+  // Setup flows (Quick Setup first, "Advanced" opens the full wizard)
+  const { data: dash, mutate: mutateDash } = useDashboard();
+  const [quickMode, setQuickMode] = useState<"default" | "attach" | "new" | null>(null);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
   const router = useRouter();
   const supabase = getSupabaseBrowserClient();
   const { toast } = useToast();
@@ -245,6 +254,17 @@ export default function SettingsPage() {
     }
   };
 
+  // ==================== SETUP FLOWS ====================
+  const studyAvailable = dash?.study_available ?? false;
+  /** Start a new sprint: Quick Setup when the study tables exist, else straight to the full wizard. */
+  const openNewSprint = () => (studyAvailable ? setQuickMode("new") : setShowAdvanced(true));
+  const openProfileSetup = () => setQuickMode(challenge && challenge.state === "active" ? "attach" : "default");
+
+  const refreshAfterSetup = async () => {
+    const [active] = await Promise.all([getActiveChallenge(), mutateDash()]);
+    setChallenge(active ?? null);
+  };
+
   const displayName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'You';
   const avatar = user?.user_metadata?.avatar_url || user?.user_metadata?.picture;
 
@@ -281,7 +301,7 @@ export default function SettingsPage() {
         </div>
       </Group>
 
-      <StudySettings />
+      <StudySettings onSetupProfile={openProfileSetup} />
 
       {/* 100-day sprint */}
       <section aria-labelledby="sprint-h">
@@ -315,7 +335,7 @@ export default function SettingsPage() {
             {challenge.commitments?.map((c: any, idx: number) => (
               <Row key={idx} label={c.habit} value={`${c.target === 'complete' ? 'Daily' : c.target} ${c.target === 'complete' ? '' : (c.unit || '')} ${c.target === 'complete' ? '' : c.frequency}`.trim()} />
             ))}
-            <button onClick={() => router.push('/dashboard')} className="flex min-h-[52px] w-full items-center justify-between px-4 text-left text-[15px] font-medium text-ink hover:bg-white/[0.03]">
+            <button onClick={openNewSprint} className="flex min-h-[52px] w-full items-center justify-between px-4 text-left text-[15px] font-medium text-ink hover:bg-white/[0.03]">
               Start a new sprint
               <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
             </button>
@@ -327,7 +347,7 @@ export default function SettingsPage() {
           <Group>
             <div className="flex flex-col items-start gap-3 p-4">
               <p className="text-[15px] text-ink-muted">No sprint running. Pick a daily study target and fill 100 squares.</p>
-              <Button onClick={() => router.push('/dashboard')}><Trophy aria-hidden="true" />Start a 100-day sprint</Button>
+              <Button onClick={openNewSprint}><Trophy aria-hidden="true" />Start a 100-day sprint</Button>
             </div>
           </Group>
         )}
@@ -452,6 +472,34 @@ export default function SettingsPage() {
           Log out
         </button>
       </Group>
+
+      <QuickSetup
+        open={quickMode !== null}
+        onOpenChange={(o) => !o && setQuickMode(null)}
+        mode={quickMode ?? "default"}
+        displayName={dash?.study?.profile.display_name || displayName.split(" ")[0]}
+        initial={studySetupPrefill(dash?.challenge ?? null, dash?.categories ?? [], dash?.effective_date ?? "", dash?.study?.profile)}
+        onDone={async () => {
+          setQuickMode(null);
+          await refreshAfterSetup();
+          toast({ title: "Saved", description: "Your study setup is ready." });
+        }}
+        onAdvanced={() => {
+          setQuickMode(null);
+          setShowAdvanced(true);
+        }}
+      />
+
+      <ChallengeSetup
+        isOpen={showAdvanced}
+        onClose={() => setShowAdvanced(false)}
+        onComplete={async (input) => {
+          await createChallengeRequest(input);
+          setShowAdvanced(false);
+          await refreshAfterSetup();
+        }}
+        categories={dash?.categories ?? []}
+      />
 
       <AlertDialog open={!!categoryToDelete} onOpenChange={() => setCategoryToDelete(null)}>
         <AlertDialogContent className="border-0 bg-raised text-ink">

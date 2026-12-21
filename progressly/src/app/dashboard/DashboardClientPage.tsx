@@ -28,6 +28,7 @@ import { HundredDayGrid } from './_components/HundredDayGrid';
 import { StudyOverview } from './_components/StudyOverview';
 import { StreakStrip } from './_components/StreakStrip';
 import { QuickSetup } from './_components/QuickSetup';
+import { StudySetupCard } from './_components/StudySetupCard';
 import { TargetSheet } from './_components/TargetSheet';
 import { BuddiesSheet } from './_components/BuddiesSheet';
 import { InstallBanner } from '../_components/InstallBanner';
@@ -39,7 +40,7 @@ import { useDashboard, useActivitiesForDate, createChallengeRequest } from '@/ho
 import { useBuddies } from '@/hooks/useStudy';
 import { useUser } from '@/components/AuthProvider';
 import { apiFetch, fetcher } from '@/lib/fetcher';
-import { isStudyCategory, studiedMinutes, studyTargetMinutes } from '@/lib/study';
+import { isStudyCategory, studiedMinutes, studyTargetMinutes, studySetupPrefill } from '@/lib/study';
 import { addDays as addCalendarDays, diffDays } from '@/lib/time';
 import { challengeDayNumber } from '@/lib/challenge';
 import type {
@@ -67,6 +68,7 @@ export default function DashboardClientPage() {
   const [addSessionDate, setAddSessionDate] = useState<string | null>(null);
   const [summary, setSummary] = useState<{ date: string; dayNumber: number } | null>(null);
   const [showQuickSetup, setShowQuickSetup] = useState(false);
+  const [quickMode, setQuickMode] = useState<'default' | 'attach' | 'new'>('default');
   const [showAllDays, setShowAllDays] = useState(false);
   const [showBuddies, setShowBuddies] = useState(false);
   const [targetSheet, setTargetSheet] = useState<'today' | 'tomorrow' | null>(null);
@@ -219,7 +221,14 @@ export default function DashboardClientPage() {
   const commitmentProgress: Record<string, CommitmentProgress> = {};
 
   // Without the study tables (migration not applied) the setup falls back to the full wizard.
-  const startSetup = () => (studyAvailable ? setShowQuickSetup(true) : setShowChallengeSetup(true));
+  // An active challenge without a study profile (people who started before profiles existed) gets
+  // the profile attached to it; everyone else gets the normal first-time setup.
+  const startSetup = () => {
+    if (!studyAvailable) return setShowChallengeSetup(true);
+    setQuickMode(activeChallenge && !study ? 'attach' : 'default');
+    setShowQuickSetup(true);
+  };
+  const setupPrefill = studySetupPrefill(activeChallenge, data.categories, effectiveDate, study?.profile);
 
   return (
     <div className="mx-auto w-full max-w-xl px-4 pb-8 pt-6 md:px-6 md:pt-10">
@@ -234,6 +243,8 @@ export default function DashboardClientPage() {
           challengeCompleted={!!completedChallenge}
           onEndDay={() => setShowEndDaySheet(true)}
         />
+
+        <StudySetupCard data={data} onStart={startSetup} />
 
         {hasPlan ? (
           <StudyOverview
@@ -318,6 +329,8 @@ export default function DashboardClientPage() {
         onOpenChange={setShowQuickSetup}
         displayName={study?.profile.display_name || firstName}
         onDone={handleQuickSetupDone}
+        mode={quickMode}
+        initial={setupPrefill}
         onAdvanced={() => {
           setShowQuickSetup(false);
           setShowChallengeSetup(true);

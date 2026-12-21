@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Moon, Sparkles } from 'lucide-react';
 import { dayPart, type DayPart } from '@/lib/format';
 import { Button } from '@/components/ui/button';
+import { COACH_ENABLED } from '@/lib/features';
 
 const GREETING: Record<DayPart, string> = {
   morning: 'Good morning',
@@ -57,11 +58,13 @@ export function TodayHeader({ firstName, timeZone, dayNumber, totalDays, challen
         <Button variant="secondary" size="icon" onClick={onEndDay} aria-label="End my day" title="End my day">
           <Moon aria-hidden="true" />
         </Button>
-        <Button variant="secondary" size="icon" asChild>
-          <Link href="/chat" aria-label="Talk to your coach" title="Talk to your coach">
-            <Sparkles aria-hidden="true" />
-          </Link>
-        </Button>
+        {COACH_ENABLED && (
+          <Button variant="secondary" size="icon" asChild>
+            <Link href="/chat" aria-label="Talk to your coach" title="Talk to your coach">
+              <Sparkles aria-hidden="true" />
+            </Link>
+          </Button>
+        )}
       </div>
     </header>
   );

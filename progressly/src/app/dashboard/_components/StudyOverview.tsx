@@ -151,10 +151,18 @@ export function StudyOverview({
 
       <div className="mt-4 flex flex-wrap gap-2">
         {buddiesAvailable && (
-          <Button variant={buddies.length === 0 ? 'default' : 'secondary'} size="sm" onClick={onOpenBuddies}>
-            {buddies.length === 0 ? <UserPlus aria-hidden="true" /> : <Users aria-hidden="true" />}
-            {buddies.length === 0 ? 'Invite a friend' : 'Buddies'}
-          </Button>
+          <>
+            <Button variant={buddies.length === 0 ? 'default' : 'secondary'} size="sm" onClick={onOpenBuddies}>
+              <UserPlus aria-hidden="true" />
+              Invite a friend
+            </Button>
+            {buddies.length > 0 && (
+              <Button variant="secondary" size="sm" onClick={onOpenBuddies}>
+                <Users aria-hidden="true" />
+                Buddies
+              </Button>
+            )}
+          </>
         )}
         <Button variant="ghost" size="sm" onClick={onEditTomorrow}>
           {tomorrowTarget && tomorrowTarget > 0 ? `Tomorrow's target: ${formatMinutes(tomorrowTarget)}` : "Set tomorrow's target"}

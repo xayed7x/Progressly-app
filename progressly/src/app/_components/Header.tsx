@@ -4,9 +4,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { COACH_ENABLED } from "@/lib/features";
 import { useSupabaseClient, useUser } from "@/components/AuthProvider";
 
-const navLinks = [
+const allLinks = [
   { href: "/", label: "Home" },
   { href: "/dashboard", label: "Dashboard" },
   { href: "/goals", label: "Goals" },
@@ -14,6 +15,8 @@ const navLinks = [
   { href: "/features", label: "Features" },
   { href: "/contact", label: "Contact" },
 ];
+
+const navLinks = allLinks.filter((l) => COACH_ENABLED || l.href !== "/chat");
 
 export default function Header() {
   const pathname = usePathname();

@@ -24,6 +24,8 @@ export interface QuickSetupInput {
   exam_date: string | null;
   subjects: string[];
   display_name?: string;
+  /** Start a fresh sprint even if one is active (Settings > Start a new sprint). */
+  new_plan?: boolean;
 }
 
 export const quickSetupRequest = (input: QuickSetupInput) =>
