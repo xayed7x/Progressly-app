@@ -10,15 +10,18 @@ export function formatMinutes(totalMinutes: number): string {
   return `${h}h ${rest}m`;
 }
 
-/** Live timer text: 75 -> "1:15", 3725 -> "1:02:05". */
+/**
+ * Live timer text with units, so it can't be misread as clock time:
+ * 82 -> "1m 22s", 3910 -> "1h 05m 10s", 7 -> "7s".
+ */
 export function formatClock(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
-  const mm = String(m).padStart(h > 0 ? 2 : 1, "0");
-  const ss = String(sec).padStart(2, "0");
-  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+  if (h > 0) return `${h}h ${String(m).padStart(2, "0")}m ${String(sec).padStart(2, "0")}s`;
+  if (m > 0) return `${m}m ${String(sec).padStart(2, "0")}s`;
+  return `${sec}s`;
 }
 
 /** Display-only clamp: progress never reads above 100% (or below 0). */

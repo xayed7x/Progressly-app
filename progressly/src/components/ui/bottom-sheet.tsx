@@ -24,6 +24,8 @@ export function BottomSheet({ open, onOpenChange, title, description, children, 
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-[60] bg-black/60 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
         <DialogPrimitive.Content
+          // Don't auto-focus the close button (it showed a focus ring on every open); focus stays trapped in the sheet.
+          onOpenAutoFocus={(e) => e.preventDefault()}
           className={cn(
             "fixed inset-x-0 bottom-0 z-[61] mx-auto flex max-h-[88dvh] w-full max-w-lg flex-col rounded-t-3xl bg-raised pb-safe shadow-sheet outline-none",
             "data-[state=open]:animate-sheet-up data-[state=closed]:animate-sheet-down",

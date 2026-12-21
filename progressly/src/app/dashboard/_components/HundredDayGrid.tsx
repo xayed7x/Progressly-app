@@ -17,11 +17,23 @@ interface HundredDayGridProps {
   effectiveDate: string;
   onSelectDay: (date: string, dayNumber: number) => void;
   onStartChallenge: () => void;
+  /** Inside a sheet: no card chrome. */
+  bare?: boolean;
 }
 
-type CellState = 'done' | 'partial' | 'missed' | 'today' | 'future';
+export type CellState = 'done' | 'partial' | 'missed' | 'today' | 'future';
 
-export function HundredDayGrid({ challenge, effectiveDate, onSelectDay, onStartChallenge }: HundredDayGridProps) {
+/** One day's state, shared by the 100-day grid and the 7-day strip. */
+export function cellState(date: string, effectiveDate: string, pct: number, threshold: number): CellState {
+  if (date === effectiveDate) return 'today';
+  if (date > effectiveDate) return 'future';
+  if (pct >= threshold) return 'done';
+  if (pct > 0) return 'partial';
+  return 'missed';
+}
+
+export function HundredDayGrid({ challenge, effectiveDate, onSelectDay, onStartChallenge, bare = false }: HundredDayGridProps) {
+  const shell = bare ? '' : 'rounded-3xl bg-surface p-5 shadow-[inset_0_0_0_1px_var(--line)]';
   const { data: metrics, isLoading } = useSWR<DailyChallengeMetrics[]>(
     challenge ? `/api/challenges/${challenge.id}/metrics` : null,
     fetcher
@@ -34,19 +46,14 @@ export function HundredDayGrid({ challenge, effectiveDate, onSelectDay, onStartC
       .slice(0, challenge.duration_days)
       .map((date, i) => {
         const pct = clampPct(byDate.get(date)?.overall_completion_pct ?? 0);
-        let state: CellState;
-        if (date === effectiveDate) state = 'today';
-        else if (date > effectiveDate) state = 'future';
-        else if (pct >= challenge.success_threshold) state = 'done';
-        else if (pct > 0) state = 'partial';
-        else state = 'missed';
+        const state = cellState(date, effectiveDate, pct, challenge.success_threshold);
         return { date, dayNumber: i + 1, pct, state };
       });
   }, [challenge, metrics, effectiveDate]);
 
   if (!challenge) {
     return (
-      <section aria-labelledby="grid-heading" className="rounded-3xl bg-surface p-5 shadow-[inset_0_0_0_1px_var(--line)]">
+      <section aria-labelledby="grid-heading" className={shell}>
         <div className="grid grid-cols-10 gap-1.5 opacity-60" aria-hidden="true">
           {Array.from({ length: 100 }, (_, i) => (
             <span key={i} className="aspect-square rounded-[5px] bg-white/[0.05]" />
@@ -70,9 +77,9 @@ export function HundredDayGrid({ challenge, effectiveDate, onSelectDay, onStartC
   const doneCount = cells.filter((c) => c.state === 'done').length;
 
   return (
-    <section aria-labelledby="grid-heading" className="rounded-3xl bg-surface p-5 shadow-[inset_0_0_0_1px_var(--line)]">
+    <section aria-labelledby="grid-heading" className={shell}>
       <div className="mb-4 flex items-baseline justify-between">
-        <h2 id="grid-heading" className="text-lg font-bold text-ink">
+        <h2 id="grid-heading" className={bare ? 'sr-only' : 'text-lg font-bold text-ink'}>
           Your {challenge.duration_days} days
         </h2>
         <p className="tnum text-sm text-ink-muted">

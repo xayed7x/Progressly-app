@@ -16,6 +16,7 @@ const commitmentSchema = z.object({
   daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7).optional(),
   category: z.string().trim().min(1).max(60),
   categoryId: z.number().int().positive().optional(),
+  matchCategories: z.array(z.string().trim().min(1).max(60)).max(40).optional(),
 });
 
 const optionalText = z

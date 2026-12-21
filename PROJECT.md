@@ -84,6 +84,10 @@ progressly-app/
 | `daily_challenge_metrics` | Daily stats for challenges |
 | `behavior_patterns` | Detected user patterns |
 | `conversations` | AI chat conversations |
+| `study_profiles` | Study setup: subjects, daily target, exam date, privacy flags (migration 006) |
+| `study_day_targets` | Per-day target overrides ("today" / "tomorrow") |
+| `buddy_invites`, `buddy_connections` | 6-char invite codes; mutual buddy pairs (one row per pair) |
+| `study_rooms`, `study_room_members` | Study rooms, max 6 people |
 | `messages` | Chat messages |
 
 ### Key Relationships
@@ -164,6 +168,16 @@ progressly-app/
 - Supabase Auth with Google OAuth
 - Protected routes via middleware
 - Email verification
+
+---
+
+### 10. Study Buddies (branch `feature/study-buddy`)
+- **Quick setup** (one screen: daily hours, exam date, subjects) creates the default 100-day sprint behind the scenes; the full wizard is "Advanced".
+- **Home**: today vs target bar + each buddy's bar + live "studying now" dot, one Start button (subject chips, last subject preselected), collapsed sessions, 7-day streak strip -> 100-day grid sheet.
+- **Buddies**: invite by link or 6-character code (`/invite/[code]`), mutual connection, study rooms up to 6.
+- **Privacy**: buddies only ever receive daily total, target, live status + subject name, subject names studied. The ONLY read path is the SECURITY DEFINER function `get_buddy_summaries(date)` (migrations/006_study_buddies.sql); `tests/buddy-privacy.test.ts` runs the real SQL in PGlite.
+- **Share card**: `/api/og/share?d=&m=&n=` (public, URL-only data, no DB reads).
+- Until migration 006 is applied the app hides buddy UI and falls back to the old wizard (`study_available: false`).
 
 ---
 
@@ -289,7 +303,7 @@ GEMINI_API_KEY=                  # SERVER-ONLY secret
 ## 🚀 Deployment
 
 - **Vercel** auto-deploys the `progressly/` app (set the three env vars above). Preview deployments work for branches.
-- **Supabase:** apply `migrations/004_enable_rls.sql` then `migrations/005_user_settings_and_chat_usage.sql` (SQL editor, in that order). Add the preview/production domain's `/auth/callback` to Auth -> URL Configuration -> Redirect URLs.
+- **Supabase:** apply `migrations/004_enable_rls.sql`, `005_user_settings_and_chat_usage.sql`, then `006_study_buddies.sql` (SQL editor, in that order). Add the preview/production domain's `/auth/callback` to Auth -> URL Configuration -> Redirect URLs.
 
 ---
 

@@ -73,6 +73,8 @@ export interface Commitment {
   daysOfWeek?: number[];  // [0,1,2,3,4,5,6] for Sun-Sat, only for weekly
   category: string;
   categoryId?: number;
+  /** Extra category names that count toward this commitment (e.g. all of the user's study subjects). */
+  matchCategories?: string[];
 }
 
 /**
@@ -291,6 +293,10 @@ export interface DashboardPayload {
   challenge: ChallengeView | null;
   today_metrics: DailyChallengeMetrics | null;
   stats: ChallengeStats | null;
+  /** Study setup (subjects, targets). null until the migration is applied / the user set it up. */
+  study: StudyState | null;
+  /** False when migration 006 is not applied yet (buddy features hidden). */
+  study_available: boolean;
 }
 
 export interface ActivityHistoryPage {
@@ -298,3 +304,65 @@ export interface ActivityHistoryPage {
   /** Pass back as `cursor` to get the next (older) page; null when exhausted. */
   next_cursor: string | null;
 }
+
+
+// ============================================
+// STUDY SETUP + BUDDIES
+// ============================================
+
+export interface StudyProfile {
+  display_name: string;
+  subjects: string[];
+  daily_target_minutes: number;
+  exam_date: string | null;
+  show_live_status: boolean;
+  show_non_study: boolean;
+}
+
+/** The profile plus the targets that apply to the day being lived and the next one. */
+export interface StudyState {
+  profile: StudyProfile;
+  /** Minutes for the effective date (a per-day override, else the default). */
+  today_target_minutes: number;
+  tomorrow_target_minutes: number;
+  /** True when that day has its own override rather than the default. */
+  today_is_override: boolean;
+  tomorrow_is_override: boolean;
+}
+
+/** Everything a buddy may see. Nothing else is ever sent to the browser. */
+export interface BuddySummary {
+  buddy_id: string;
+  display_name: string;
+  studied_minutes: number;
+  target_minutes: number;
+  is_live: boolean;
+  live_subject: string | null;
+  live_since: string | null;
+  subjects_today: string[];
+  room_ids: string[];
+}
+
+export interface StudyRoom {
+  id: string;
+  name: string;
+  member_count: number;
+  is_owner: boolean;
+}
+
+export interface BuddiesPayload {
+  /** False until migration 006 has been applied. */
+  available: boolean;
+  summaries: BuddySummary[];
+  rooms: StudyRoom[];
+}
+
+export type AcceptInviteStatus =
+  | 'connected'
+  | 'already'
+  | 'room_joined'
+  | 'room_full'
+  | 'buddy_limit'
+  | 'self'
+  | 'invalid'
+  | 'rate_limited';

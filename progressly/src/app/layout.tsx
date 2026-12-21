@@ -1,31 +1,18 @@
-'use client';
-
-import type { Metadata } from "next";
 import { manrope, hindSiliguri } from "./fonts";
 import "./globals.css";
 import Providers from "./Providers";
-import { useEffect } from 'react';
 import { AuthProvider } from '@/components/AuthProvider';
+import { ServiceWorkerRegister } from './_components/ServiceWorkerRegister';
+
+// Default SEO / Open Graph tags live in metadata.ts so individual pages (e.g. /invite/[code])
+// can override them. A client component cannot export metadata, hence this layout is a server component.
+export { metadata } from './metadata';
 
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  useEffect(() => {
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw-custom.js')
-          .then(registration => {
-            console.log('SW registered: ', registration);
-          })
-          .catch(registrationError => {
-            console.log('SW registration failed: ', registrationError);
-          });
-      });
-    }
-  }, []);
-
   return (
     <html
       lang="en"
@@ -35,30 +22,7 @@ export default function RootLayout({
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
         <meta name="theme-color" content="#0E0F13" />
-        {/* Primary Meta Tags */}
-        <title>Progressly - Track Your 24 Hours & Achieve Your Goals</title>
-        <meta name="title" content="Progressly - Track Your 24 Hours & Achieve Your Goals" />
-        <meta name="description" content="Check your time and reach your goals. Progressly helps you track your 24 hours, plan better, and make progress toward your goals with AI-powered insights." />
-        
-        {/* Open Graph / Facebook */}
-        <meta property="og:type" content="website" />
-        <meta property="og:url" content="https://progressly-app.vercel.app" />
-        <meta property="og:title" content="Progressly - Track Your 24 Hours & Achieve Your Goals" />
-        <meta property="og:description" content="Check your time and reach your goals. Progressly helps you track your 24 hours, plan better, and make progress toward your goals with AI-powered insights." />
-        <meta property="og:image" content="https://progressly-app.vercel.app/images/logo.png" />
-        <meta property="og:site_name" content="Progressly" />
-        
-        {/* Twitter */}
-        <meta property="twitter:card" content="summary_large_image" />
-        <meta property="twitter:url" content="https://progressly-app.vercel.app" />
-        <meta property="twitter:title" content="Progressly - Track Your 24 Hours & Achieve Your Goals" />
-        <meta property="twitter:description" content="Check your time and reach your goals. Progressly helps you track your 24 hours, plan better, and make progress toward your goals with AI-powered insights." />
-        <meta property="twitter:image" content="https://progressly-app.vercel.app/images/logo.png" />
-        
         <link id="my-manifest-link" rel="manifest" href="/manifest.json" />
-        <script>
-          console.log("Attempting to find manifest link element:", document.getElementById("my-manifest-link"));
-        </script>
         {/* Google Search Console Verification */}
         <meta name="google-site-verification" content="hWY_M3uBePeRTT9uESKKM-lIlLHCvF7-9tluj1sB_Jw" />
         {/* Structured Data for SEO */}
@@ -100,6 +64,7 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-dvh bg-canvas font-sans text-ink">
+        <ServiceWorkerRegister />
         <AuthProvider>
           <Providers>{children}</Providers>
         </AuthProvider>

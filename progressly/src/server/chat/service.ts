@@ -5,6 +5,7 @@ import type { Ctx } from '../context';
 import { ApiError } from '../errors';
 import { COACH_SYSTEM_PROMPT } from '@/lib/chat/prompt';
 import { buildGeminiHistory } from '@/lib/chat/history';
+import { describeModelError } from '@/lib/chat/errors';
 import {
   CHAT_BUSY_MESSAGE,
   CHAT_FAILURE_MESSAGE,
@@ -35,12 +36,20 @@ export function parseChatBody(body: unknown): string {
   return parsed.data.message;
 }
 
-/** Maps any model/SDK failure to a friendly message. Never exposes raw error text. */
+/** Maps any model/SDK failure to a friendly message. Never exposes raw error text to the user. */
 export function friendlyModelError(error: unknown): ApiError {
-  const status = (error as { status?: number })?.status;
-  // PRIVACY: log only the status code, never the message (it can echo the prompt).
-  console.error('[chat] model call failed', { status: status ?? 'unknown' });
-  if (status === 429 || status === 503) return new ApiError(503, CHAT_BUSY_MESSAGE, 'ai_busy');
+  const info = describeModelError(error);
+  // Logged so an invalid key (kind: invalid_key) can be told apart from a bad request
+  // (kind: bad_request). Only provider codes + the provider's own message are logged -
+  // never the user's message, history or the data block.
+  console.error('[chat] model call failed', {
+    status: info.httpStatus,
+    googleStatus: info.status,
+    reason: info.reason,
+    kind: info.kind,
+    message: info.message,
+  });
+  if (info.kind === 'quota' || info.kind === 'unavailable') return new ApiError(503, CHAT_BUSY_MESSAGE, 'ai_busy');
   return new ApiError(502, CHAT_FAILURE_MESSAGE, 'ai_failed');
 }
 
