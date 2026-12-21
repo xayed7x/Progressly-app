@@ -6,6 +6,7 @@ import { listActivitiesBetween, DASHBOARD_WINDOW_DAYS } from './activities';
 import { listCategories } from './categories';
 import { getCurrentChallenge } from './challenges';
 import { computeChallengeStats, listMetrics } from './metrics';
+import { loadStudy } from './study';
 import type { DashboardPayload } from '@/lib/types';
 
 /** Everything the dashboard needs in one call (last 60 days of activities). */
@@ -13,10 +14,11 @@ export async function getDashboard(ctx: Ctx): Promise<DashboardPayload> {
   const { today, effectiveDate } = await getEffectiveDate(ctx);
   const windowStart = addDays(today, -(DASHBOARD_WINDOW_DAYS - 1));
 
-  const [activities, categories, challenge] = await Promise.all([
+  const [activities, categories, challenge, studyState] = await Promise.all([
     listActivitiesBetween(ctx, windowStart, today),
     listCategories(ctx),
     getCurrentChallenge(ctx, effectiveDate),
+    loadStudy(ctx, effectiveDate),
   ]);
 
   let todayMetrics = null;
@@ -42,5 +44,7 @@ export async function getDashboard(ctx: Ctx): Promise<DashboardPayload> {
     challenge,
     today_metrics: todayMetrics,
     stats,
+    study: studyState.study,
+    study_available: studyState.available,
   };
 }

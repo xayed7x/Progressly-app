@@ -36,8 +36,10 @@ export function activityMatchesCommitment(
   ) {
     return true;
   }
-  if (!commitment.category || !activity.category_name) return false;
-  return commitment.category.trim().toLowerCase() === activity.category_name.trim().toLowerCase();
+  if (!activity.category_name) return false;
+  const name = activity.category_name.trim().toLowerCase();
+  if (commitment.category && commitment.category.trim().toLowerCase() === name) return true;
+  return !!commitment.matchCategories?.some((c) => c.trim().toLowerCase() === name);
 }
 
 function statusFor(pct: number): CommitmentStatusType {
