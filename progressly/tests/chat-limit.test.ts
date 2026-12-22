@@ -22,13 +22,13 @@ beforeEach(() => {
 });
 
 describe('chat daily limit', () => {
-  it('is 30 per day', () => {
-    expect(CHAT_DAILY_LIMIT).toBe(30);
+  it('is 15 per day', () => {
+    expect(CHAT_DAILY_LIMIT).toBe(15);
   });
 
   it('matches the constant inside the SQL function that enforces it', () => {
     const sql = readFileSync(
-      path.resolve(__dirname, '../../migrations/005_user_settings_and_chat_usage.sql'),
+      path.resolve(__dirname, '../../migrations/010_ai.sql'),
       'utf8'
     );
     const match = sql.match(/v_limit\s+CONSTANT\s+integer\s*:=\s*(\d+)/i);
@@ -40,12 +40,12 @@ describe('chat daily limit', () => {
     await expect(consumeChatMessage(fakeCtx(supabase))).resolves.toEqual({
       allowed: true,
       used: 12,
-      limit: 30,
+      limit: 15,
     });
   });
 
   it('answers 429 with a friendly message once the limit is hit - and never calls the model', async () => {
-    const supabase = fakeSupabase({}, { consume_chat_message: [{ allowed: false, used: 30 }] });
+    const supabase = fakeSupabase({}, { consume_chat_message: [{ allowed: false, used: 15 }] });
     const err = await handleChatTurn(fakeCtx(supabase), 'hello').catch((e) => e);
 
     expect(err.status).toBe(429);

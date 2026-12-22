@@ -7,8 +7,10 @@ import { COACH_SYSTEM_PROMPT } from '@/lib/chat/prompt';
 import { buildChatContents } from '@/lib/chat/history';
 import { resolveChatModel, supportsThinkingOff } from '@/lib/chat/model';
 import { describeModelError } from '@/lib/chat/errors';
+import { withRetryOnce } from '../ai/gemini';
 import {
   CHAT_BUSY_MESSAGE,
+  CHAT_CUT_OFF_NOTE,
   CHAT_FAILURE_MESSAGE,
   CHAT_HISTORY_MESSAGES,
   CHAT_LIMIT_MESSAGE,
@@ -101,20 +103,25 @@ export async function handleChatTurn(ctx: Ctx, message: string): Promise<Respons
   let iterator: AsyncIterator<{ text?: string }>;
   let first: IteratorResult<{ text?: string }>;
   try {
-    const stream = await client.models.generateContentStream({
-      model,
-      contents,
-      config: {
-        systemInstruction: `${COACH_SYSTEM_PROMPT}\n\n${dataBlock}`,
-        maxOutputTokens: CHAT_MAX_OUTPUT_TOKENS,
-        // Thinking tokens would eat into maxOutputTokens and truncate answers. Only sent
-        // for models that accept it (others would reject the request).
-        ...(supportsThinkingOff(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
-        temperature: 0.7,
-      },
+    // A 429/500/503 before the first token gets exactly one more try (nothing was streamed yet).
+    const opened = await withRetryOnce(async () => {
+      const stream = await client.models.generateContentStream({
+        model,
+        contents,
+        config: {
+          systemInstruction: `${COACH_SYSTEM_PROMPT}\n\n${dataBlock}`,
+          maxOutputTokens: CHAT_MAX_OUTPUT_TOKENS,
+          // Thinking tokens would eat into maxOutputTokens and truncate answers. Only sent
+          // for models that accept it (others would reject the request).
+          ...(supportsThinkingOff(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+          temperature: 0.7,
+        },
+      });
+      const it = stream[Symbol.asyncIterator]();
+      return { it, firstChunk: await it.next() };
     });
-    iterator = stream[Symbol.asyncIterator]();
-    first = await iterator.next();
+    iterator = opened.it;
+    first = opened.firstChunk;
   } catch (error) {
     throw friendlyModelError(error);
   }
@@ -146,7 +153,13 @@ export async function handleChatTurn(ctx: Ctx, message: string): Promise<Respons
         controller.close();
       } catch (error) {
         friendlyModelError(error);
-        controller.error(new Error('stream_failed'));
+        // The answer broke off: say so in the text itself and close cleanly. The partial answer is NOT stored.
+        try {
+          controller.enqueue(encoder.encode(`${full ? '\n\n' : ''}${CHAT_CUT_OFF_NOTE}`));
+          controller.close();
+        } catch {
+          /* the client already left */
+        }
       }
     },
   });

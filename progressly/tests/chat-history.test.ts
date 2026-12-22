@@ -132,8 +132,8 @@ describe('buildChatContents (answer the latest message)', () => {
 
 describe('model config', () => {
   it('defaults to flash-lite and honours GEMINI_MODEL', () => {
-    expect(resolveChatModel(undefined)).toBe('gemini-2.5-flash-lite');
-    expect(resolveChatModel('  ')).toBe('gemini-2.5-flash-lite');
+    expect(resolveChatModel(undefined)).toBe('gemini-3.5-flash-lite');
+    expect(resolveChatModel('  ')).toBe('gemini-3.5-flash-lite');
     expect(resolveChatModel('gemini-2.0-flash')).toBe('gemini-2.0-flash');
   });
   it('sends thinkingConfig only to models that accept it', () => {

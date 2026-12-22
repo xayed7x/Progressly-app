@@ -256,6 +256,19 @@ export function FocusTimer({
     return false;
   }, [lastEndTime, running, selectedDate]);
 
+  // "Plan my day" asks for a block to start: select that subject and start (no gap prompt, the plan chose the time).
+  useEffect(() => {
+    const onStartSubject = (e: Event) => {
+      const subject = String((e as CustomEvent<{ subject?: string }>).detail?.subject ?? '').toLowerCase();
+      const chip = chips.find((c) => c.name.toLowerCase() === subject);
+      if (!chip || running) return;
+      setSelectedChipId(chip.id);
+      void startTimer(chip);
+    };
+    window.addEventListener('progressly:start-subject', onStartSubject);
+    return () => window.removeEventListener('progressly:start-subject', onStartSubject);
+  }, [chips, running, startTimer]);
+
   const handleStart = () => {
     if (!selected) return;
     if (!checkForGap()) startTimer(selected);

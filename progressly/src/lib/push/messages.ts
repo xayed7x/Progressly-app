@@ -81,6 +81,18 @@ export function weeklyResultMessage(r: WeeklyResult): PushPayload {
   };
 }
 
+/** Morning plan template (the fallback when there is no AI text). */
+export function morningPlanMessage(targetMinutes: number, subjects: string[]): PushPayload {
+  const first = subjects[0] ?? 'your first subject';
+  return {
+    title: 'Your plan for today',
+    body: `Today's target is ${formatMinutes(targetMinutes)}. Start with ${first}?`,
+    url: '/dashboard',
+    tag: 'morning-plan',
+    icon: ICON,
+  };
+}
+
 export function testMessage(): PushPayload {
   return {
     title: 'Notification ঠিকমতো কাজ করছে ✅',

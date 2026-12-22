@@ -14,7 +14,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import useSWR, { useSWRConfig } from 'swr';
 import { parseISO, addDays, format } from 'date-fns';
-import { Moon, Target } from 'lucide-react';
+import { Moon, Sparkles, Target } from 'lucide-react';
 
 import { DashboardLoading } from './_components/DashboardLoading';
 import { TodayHeader } from './_components/TodayHeader';
@@ -52,6 +52,7 @@ const DATE_FORMAT = 'yyyy-MM-dd';
 const HundredDayGrid = dynamic(() => import('./_components/HundredDayGrid').then((m) => m.HundredDayGrid), { ssr: false });
 const QuickSetup = dynamic(() => import('./_components/QuickSetup').then((m) => m.QuickSetup), { ssr: false });
 const TargetSheet = dynamic(() => import('./_components/TargetSheet').then((m) => m.TargetSheet), { ssr: false });
+const PlanSheet = dynamic(() => import('./_components/PlanSheet').then((m) => m.PlanSheet), { ssr: false });
 const BuddiesSheet = dynamic(() => import('./_components/BuddiesSheet').then((m) => m.BuddiesSheet), { ssr: false });
 const DaySummarySheet = dynamic(() => import('./_components/DaySummarySheet').then((m) => m.DaySummarySheet), { ssr: false });
 const AddSessionSheet = dynamic(() => import('./_components/AddSessionSheet').then((m) => m.AddSessionSheet), { ssr: false });
@@ -78,6 +79,7 @@ export default function DashboardClientPage() {
   const [quickMode, setQuickMode] = useState<'default' | 'attach' | 'new'>('default');
   const [showAllDays, setShowAllDays] = useState(false);
   const [showBuddies, setShowBuddies] = useState(false);
+  const [showPlan, setShowPlan] = useState(false);
   const [targetSheet, setTargetSheet] = useState<TargetTab | null>(null);
   const [runningSession, setRunningSession] = useState<{ name: string; startTime: string } | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -353,6 +355,13 @@ export default function DashboardClientPage() {
           onRunningChange={setRunningSession}
         />
 
+        {hasPlan && (
+          <Button variant="secondary" className="w-full" onClick={() => setShowPlan(true)}>
+            <Sparkles aria-hidden="true" />
+            Plan my day
+          </Button>
+        )}
+
         <TodayTimeline
           activities={todaysActivities as unknown as ActivityReadWithCategory[]}
           isLoading={false}
@@ -416,6 +425,8 @@ export default function DashboardClientPage() {
           onSaved={refreshStudy}
         />
       )}
+
+      {showPlan && <PlanSheet open={showPlan} onOpenChange={setShowPlan} running={!!runningSession} />}
 
       {mountBuddies && (
         <BuddiesSheet

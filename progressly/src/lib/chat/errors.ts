@@ -63,3 +63,16 @@ export function describeModelError(error: unknown): ModelErrorInfo {
 
   return { httpStatus, status, reason, message, kind };
 }
+
+/** Worth one more try: rate limit (429), server error (500) or overloaded (503). */
+export function isRetryableModelError(error: unknown): boolean {
+  const info = describeModelError(error);
+  return (
+    info.httpStatus === 429 ||
+    info.httpStatus === 500 ||
+    info.httpStatus === 503 ||
+    info.status === 'RESOURCE_EXHAUSTED' ||
+    info.status === 'UNAVAILABLE' ||
+    info.status === 'INTERNAL'
+  );
+}

@@ -101,6 +101,8 @@ export interface TargetRow {
   evening_reminder: boolean | null;
   forgotten_timer: boolean | null;
   weekly_result?: boolean | null;
+  morning_plan?: boolean | null;
+  morning_time?: string | null;
   evening_time: string | null;
   sent_today: number | null;
   last_ref_at: string | null;
@@ -121,6 +123,8 @@ export function groupTargets(rows: TargetRow[], defaults: PushPrefs): UserTarget
           evening_reminder: r.evening_reminder ?? defaults.evening_reminder,
           forgotten_timer: r.forgotten_timer ?? defaults.forgotten_timer,
           weekly_result: r.weekly_result ?? defaults.weekly_result,
+          morning_plan: r.morning_plan ?? defaults.morning_plan,
+          morning_time: (r.morning_time ?? defaults.morning_time).slice(0, 5),
           evening_time: (r.evening_time ?? defaults.evening_time).slice(0, 5),
         },
         sentToday: r.sent_today ?? 0,

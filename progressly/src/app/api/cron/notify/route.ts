@@ -2,8 +2,10 @@ import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { isPushConfigured, sendWebPush } from '@/server/push';
-import { decideCron, decideWeekly, type CronRow, type WeeklyRow } from '@/lib/push/cron';
-import { canNotify } from '@/lib/push/rules';
+import { decideCron, decideMorning, decideWeekly, type CronRow, type MorningContext, type MorningRow, type WeeklyRow } from '@/lib/push/cron';
+import { AI_SYSTEM_PROMPT, buildAiPrompt, enrichWithAi, type AiContext } from '@/lib/push/ai';
+import { generateText, geminiConfigured } from '@/server/ai/gemini';
+import { canNotify, localParts } from '@/lib/push/rules';
 import { deliver, type DispatchDeps } from '@/lib/push/dispatch';
 
 export const dynamic = 'force-dynamic';
@@ -68,8 +70,50 @@ export async function POST(request: Request) {
   for (const p of evening.plans) planned.set(p.target.userId, (planned.get(p.target.userId) ?? 0) + 1);
   const weekly = decideWeekly(weeklyRows, now, planned);
 
-  const plans = [...evening.plans, ...weekly.plans];
-  const decisions = [...evening.decisions, ...weekly.decisions];
+  for (const p of weekly.plans) planned.set(p.target.userId, (planned.get(p.target.userId) ?? 0) + 1);
+
+  // Morning plan (opt-in) + the few numbers the plan / AI texts may use. Needs migration 010.
+  const morningRes = await supabase.rpc('cron_morning_candidates', { p_secret: secret });
+  if (morningRes.error) console.warn('[cron] morning candidates unavailable', { code: morningRes.error.code ?? 'unknown' });
+  const morningRows = (morningRes.error ? [] : (morningRes.data ?? [])) as MorningRow[];
+
+  const contextUsers = Array.from(
+    new Set([...morningRows.map((r) => r.uid), ...evening.plans.map((p) => p.target.userId), ...weekly.plans.map((p) => p.target.userId)])
+  );
+  const contexts = new Map<string, AiContext>();
+  if (contextUsers.length > 0) {
+    const ctxRes = await supabase.rpc('cron_ai_context', { p_secret: secret, p_users: contextUsers });
+    if (ctxRes.error) console.warn('[cron] ai context unavailable', { code: ctxRes.error.code ?? 'unknown' });
+    for (const r of (ctxRes.error ? [] : (ctxRes.data ?? [])) as AiContext[]) contexts.set(r.uid, r);
+  }
+  const morning = decideMorning(morningRows, now, contexts as ReadonlyMap<string, MorningContext>, planned);
+
+  let plans = [...evening.plans, ...weekly.plans, ...morning.plans];
+  const decisions = [...evening.decisions, ...weekly.decisions, ...morning.decisions];
+
+  // AI-written texts: only for sends that will really go out, always with the template as fallback.
+  let ai: Record<string, number> | null = null;
+  if (!dryRun && geminiConfigured()) {
+    const willSend = (p: (typeof plans)[number]) =>
+      p.target.subs.length > 0 &&
+      canNotify({ type: p.type, prefs: p.target.prefs, now, timeZone: p.target.timeZone, sentToday: p.target.sentToday, lastRefAt: p.target.lastRefAt }).ok;
+    const eligible = plans.filter(willSend);
+    const enriched = await enrichWithAi(eligible, contexts, {
+      localDate: (tz) => localParts(now, tz).dateKey,
+      consume: async (userId, date) => {
+        const r = await supabase.rpc('cron_consume_ai_text', { p_secret: secret, p_user: userId, p_date: date });
+        return !r.error && r.data === true;
+      },
+      generate: (facts) =>
+        Promise.race([
+          generateText({ system: AI_SYSTEM_PROMPT, prompt: buildAiPrompt(facts), maxOutputTokens: 256, temperature: 0.7 }, 'notify'),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 12_000)),
+        ]),
+    });
+    const byRef = new Map(eligible.map((p, i) => [p, enriched.plans[i]]));
+    plans = plans.map((p) => byRef.get(p) ?? p);
+    ai = enriched.stats as unknown as Record<string, number>;
+  }
 
   const skipped: Record<string, number> = {};
   const failed: Record<string, number> = {};
@@ -144,6 +188,7 @@ export async function POST(request: Request) {
     sent,
     dropped,
     failed,
+    ai,
   });
   return NextResponse.json({ ok: true, planned: plans.length, sent, dropped, blocked, failed });
 }

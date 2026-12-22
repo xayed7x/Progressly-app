@@ -38,6 +38,7 @@ export function NotificationSettings() {
   const [device, setDevice] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
   const [time, setTime] = useState('19:00');
+  const [morningTime, setMorningTime] = useState('07:30');
   const [diag, setDiag] = useState<PushDiagnostics | null>(null);
 
   const refreshDevice = useCallback(async () => {
@@ -48,7 +49,10 @@ export function NotificationSettings() {
     void refreshDevice();
   }, [refreshDevice]);
   useEffect(() => {
-    if (data) setTime(data.prefs.evening_time);
+    if (data) {
+      setTime(data.prefs.evening_time);
+      setMorningTime(data.prefs.morning_time);
+    }
   }, [data]);
 
   const fail = (e: unknown) =>
@@ -159,6 +163,30 @@ export function NotificationSettings() {
                   className="w-32 bg-raised"
                 />
               </div>
+              <Switch
+                label="Morning plan"
+                hint="A short plan for the day. Off until you turn it on."
+                checked={data.prefs.morning_plan}
+                onChange={(v) => void save({ morning_plan: v })}
+              />
+              {data.prefs.morning_plan && (
+                <div className="flex min-h-[64px] items-center justify-between gap-4 px-4 py-3">
+                  <label htmlFor="morning-time" className="min-w-0">
+                    <span className="block text-[15px] font-medium text-ink">Morning plan time</span>
+                    <span className="block text-sm text-ink-muted">Between 7 AM and noon.</span>
+                  </label>
+                  <Input
+                    id="morning-time"
+                    type="time"
+                    min="07:00"
+                    max="11:59"
+                    value={morningTime}
+                    onChange={(e) => setMorningTime(e.target.value)}
+                    onBlur={() => morningTime && morningTime !== data.prefs.morning_time && void save({ morning_time: morningTime })}
+                    className="w-32 bg-raised"
+                  />
+                </div>
+              )}
             </>
           )}
         </Group>

@@ -2,9 +2,9 @@
  * Pure notification rules: when we may notify someone, and what counts as "worth a nudge".
  * No I/O here, so every rule is unit-tested.
  */
-export type PushType = 'buddy_live' | 'buddy_joined' | 'evening_reminder' | 'forgotten_timer' | 'weekly_result';
+export type PushType = 'buddy_live' | 'buddy_joined' | 'evening_reminder' | 'forgotten_timer' | 'weekly_result' | 'morning_plan';
 
-export const PUSH_TYPES: readonly PushType[] = ['buddy_live', 'buddy_joined', 'evening_reminder', 'forgotten_timer', 'weekly_result'];
+export const PUSH_TYPES: readonly PushType[] = ['buddy_live', 'buddy_joined', 'evening_reminder', 'forgotten_timer', 'weekly_result', 'morning_plan'];
 
 /** No notifications between 23:00 and 07:00 in the RECEIVER's timezone. */
 export const QUIET_START_HOUR = 23;
@@ -30,8 +30,12 @@ export interface PushPrefs {
   forgotten_timer: boolean;
   /** Friday-night "Week result" (needs at least one buddy). */
   weekly_result: boolean;
+  /** Morning plan: opt-in, OFF by default. */
+  morning_plan: boolean;
   /** "HH:MM" in the user's timezone. */
   evening_time: string;
+  /** When the morning plan arrives ("HH:MM", never before the end of quiet hours). */
+  morning_time: string;
 }
 
 export const DEFAULT_PREFS: PushPrefs = {
@@ -41,7 +45,9 @@ export const DEFAULT_PREFS: PushPrefs = {
   evening_reminder: true,
   forgotten_timer: true,
   weekly_result: true,
+  morning_plan: false,
   evening_time: '19:00',
+  morning_time: '07:30',
 };
 
 /** The user's local calendar date ("YYYY-MM-DD") and minutes since local midnight. */
@@ -155,5 +161,16 @@ export function weeklySkipReason(input: { now: Date; timeZone: string; weekFrom:
   const days = Math.round((Date.parse(`${dateKey}T00:00:00Z`) - Date.parse(`${input.weekFrom}T00:00:00Z`)) / 86_400_000);
   if (days !== 6) return 'not_last_day';
   if (minutes < WEEKLY_FROM_HOUR * 60 || minutes >= WEEKLY_TO_HOUR * 60) return 'outside_window';
+  return null;
+}
+
+export type MorningSkip = 'bad_time' | 'outside_window';
+
+/** The morning plan is due in [morning time, +30 min) and never inside quiet hours. */
+export function morningSkipReason(input: { now: Date; timeZone: string; morningTime: string }): MorningSkip | null {
+  const at = parseClock(input.morningTime);
+  if (at === null) return 'bad_time';
+  const { minutes } = localParts(input.now, input.timeZone);
+  if (minutes < at || minutes >= at + 30) return 'outside_window';
   return null;
 }

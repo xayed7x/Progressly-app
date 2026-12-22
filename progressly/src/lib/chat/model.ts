@@ -1,5 +1,5 @@
-/** Free-tier default; override with the GEMINI_MODEL env var. */
-export const DEFAULT_CHAT_MODEL = 'gemini-2.5-flash-lite';
+/** Default model; override with the GEMINI_MODEL env var. */
+export const DEFAULT_CHAT_MODEL = 'gemini-3.5-flash-lite';
 
 export function resolveChatModel(env: string | undefined): string {
   const name = env?.trim();

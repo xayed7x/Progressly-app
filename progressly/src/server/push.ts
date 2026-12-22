@@ -152,6 +152,14 @@ const prefsSchema = z.object({
   evening_reminder: z.boolean().optional(),
   forgotten_timer: z.boolean().optional(),
   weekly_result: z.boolean().optional(),
+  morning_plan: z.boolean().optional(),
+  morning_time: z
+    .string()
+    .refine((v) => {
+      const m = parseClock(v);
+      return m !== null && m >= 7 * 60 && m < 12 * 60;
+    }, 'Pick a time between 07:00 and 12:00.')
+    .optional(),
   evening_time: z.string().refine((v) => parseClock(v) !== null, 'Invalid time.').optional(),
 });
 
@@ -163,7 +171,8 @@ export async function getPrefs(ctx: Ctx): Promise<{ prefs: PushPrefs; devices: n
   const row = unwrap('push.prefs', p) as Partial<PushPrefs> | null;
   const devices = ((unwrap('push.devices', s) ?? []) as unknown[]).length;
   return {
-    prefs: { ...DEFAULT_PREFS, ...(row ?? {}), evening_time: (row?.evening_time ?? DEFAULT_PREFS.evening_time).slice(0, 5) },
+    prefs: { ...DEFAULT_PREFS, ...(row ?? {}), evening_time: (row?.evening_time ?? DEFAULT_PREFS.evening_time).slice(0, 5),
+      morning_time: (row?.morning_time ?? DEFAULT_PREFS.morning_time).slice(0, 5) },
     devices,
   };
 }

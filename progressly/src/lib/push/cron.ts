@@ -7,10 +7,12 @@ import {
   weeklySkipReason,
   type EveningSkip,
   type WeeklySkip,
+  morningSkipReason,
+  type MorningSkip,
   type ForgottenSkip,
   type PushType,
 } from './rules';
-import { eveningMessage, forgottenTimerMessage, weeklyResultMessage, type PushPayload } from './messages';
+import { eveningMessage, forgottenTimerMessage, morningPlanMessage, weeklyResultMessage, type PushPayload } from './messages';
 import { groupTargets, type TargetRow, type UserTarget } from './dispatch';
 
 export interface CronRow extends TargetRow {
@@ -29,6 +31,8 @@ export interface PlannedPush {
   type: PushType;
   ref: string;
   payload: PushPayload;
+  /** Week standing (weekly_result only): what the AI text may use. */
+  facts?: { rank: number; minutes: number; people: number; aheadName: string | null; aheadGap: number | null };
 }
 
 /** Why one reminder type was (not) planned for one person. Numbers and reasons only, never content. */
@@ -38,9 +42,9 @@ export interface CronDecision {
   localMinutes: number;
   studied: number;
   target: number;
-  type: 'evening_reminder' | 'forgotten_timer' | 'weekly_result';
+  type: 'evening_reminder' | 'forgotten_timer' | 'weekly_result' | 'morning_plan';
   planned: boolean;
-  reason: EveningSkip | ForgottenSkip | WeeklySkip | 'already_sent' | 'planned';
+  reason: EveningSkip | ForgottenSkip | WeeklySkip | MorningSkip | 'no_plan' | 'already_sent' | 'planned';
 }
 
 export interface CronPlan {
@@ -154,17 +158,77 @@ export function decideWeekly(rows: WeeklyRow[], now: Date, alreadyPlanned: Reado
     } else if (row.weekly_sent) {
       note('already_sent');
     } else {
+      const standing = {
+        rank: row.week_rank ?? 1,
+        minutes: row.week_minutes ?? 0,
+        people: row.week_people ?? 1,
+        aheadName: row.ahead_name,
+        aheadGap: row.ahead_gap,
+      };
       plans.push({
         target: { ...target, sentToday: target.sentToday + (alreadyPlanned.get(target.userId) ?? 0) },
         type: 'weekly_result',
         ref: row.week_from,
-        payload: weeklyResultMessage({
-          rank: row.week_rank ?? 1,
-          minutes: row.week_minutes ?? 0,
-          people: row.week_people ?? 1,
-          aheadName: row.ahead_name,
-          aheadGap: row.ahead_gap,
-        }),
+        payload: weeklyResultMessage(standing),
+        facts: standing,
+      });
+      note('planned');
+    }
+  }
+  return { plans, decisions };
+}
+
+/** Rows of cron_morning_candidates(): one per device of people who opted in to the morning plan. */
+export interface MorningRow extends TargetRow {
+  morning_sent: boolean | null;
+  local_date: string;
+}
+
+/** What the morning template needs (a subset of cron_ai_context()). */
+export interface MorningContext {
+  subjects: string[];
+  target_minutes: number;
+  yesterday_minutes: number;
+}
+
+/**
+ * Morning plan, opt-in. `contexts` come from cron_ai_context(); without a target or subjects there is no plan.
+ * The AI text (if any) is added later; this builds the template fallback.
+ */
+export function decideMorning(
+  rows: MorningRow[],
+  now: Date,
+  contexts: ReadonlyMap<string, MorningContext>,
+  alreadyPlanned: ReadonlyMap<string, number> = new Map()
+): CronPlan {
+  const firstByUser = new Map<string, MorningRow>();
+  for (const r of rows) if (!firstByUser.has(r.uid)) firstByUser.set(r.uid, r);
+  const plans: PlannedPush[] = [];
+  const decisions: CronDecision[] = [];
+  for (const target of groupTargets(rows, DEFAULT_PREFS)) {
+    const row = firstByUser.get(target.userId)!;
+    const ctx = contexts.get(target.userId);
+    const note = (reason: CronDecision['reason']) =>
+      decisions.push({
+        userId: target.userId,
+        timeZone: target.timeZone,
+        localMinutes: localParts(now, target.timeZone).minutes,
+        studied: 0,
+        target: ctx?.target_minutes ?? 0,
+        type: 'morning_plan',
+        planned: reason === 'planned',
+        reason,
+      });
+    const skip = morningSkipReason({ now, timeZone: target.timeZone, morningTime: target.prefs.morning_time });
+    if (skip) note(skip);
+    else if (row.morning_sent) note('already_sent');
+    else if (!ctx || ctx.target_minutes <= 0 || ctx.subjects.length === 0) note('no_plan');
+    else {
+      plans.push({
+        target: { ...target, sentToday: target.sentToday + (alreadyPlanned.get(target.userId) ?? 0) },
+        type: 'morning_plan',
+        ref: row.local_date,
+        payload: morningPlanMessage(ctx.target_minutes, ctx.subjects),
       });
       note('planned');
     }
