@@ -1,19 +1,18 @@
 'use client';
 
 import { useEffect } from 'react';
+import { syncPush } from '@/lib/push/client';
 
-/** Registers the custom service worker once the page has loaded. */
+/** Makes /sw-custom.js the active worker (replacing any old one) and repairs a stale push subscription. */
 export function ServiceWorkerRegister() {
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
-    const register = () => {
-      navigator.serviceWorker
-        .register('/sw-custom.js')
-        .catch((error) => console.log('SW registration failed: ', error));
+    const run = () => {
+      syncPush().catch((error) => console.log('SW registration failed: ', error));
     };
-    if (document.readyState === 'complete') register();
-    else window.addEventListener('load', register, { once: true });
-    return () => window.removeEventListener('load', register);
+    if (document.readyState === 'complete') run();
+    else window.addEventListener('load', run, { once: true });
+    return () => window.removeEventListener('load', run);
   }, []);
   return null;
 }

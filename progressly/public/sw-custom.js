@@ -1,3 +1,11 @@
+// Take over immediately so an updated worker (with the push handler) replaces an old one right away.
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
 self.addEventListener('fetch', (event) => {
   // This is a minimal fetch handler to meet Chrome's installability criteria.
   // It doesn't perform any caching, just passes the request through to the network.

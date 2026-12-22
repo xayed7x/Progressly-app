@@ -7,7 +7,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { apiFetch, fetcher } from '@/lib/fetcher';
-import { disablePush, enablePush, getPushState, type PushState } from '@/lib/push/client';
+import {
+  disablePush,
+  enablePush,
+  getDiagnostics,
+  getPushState,
+  showLocalTest,
+  type PushDiagnostics,
+  type PushState,
+} from '@/lib/push/client';
 import type { PushPrefs } from '@/lib/push/rules';
 import { Switch } from './StudySettings';
 
@@ -30,8 +38,12 @@ export function NotificationSettings() {
   const [device, setDevice] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
   const [time, setTime] = useState('19:00');
+  const [diag, setDiag] = useState<PushDiagnostics | null>(null);
 
-  const refreshDevice = useCallback(async () => setDevice(await getPushState()), []);
+  const refreshDevice = useCallback(async () => {
+    setDevice(await getPushState());
+    setDiag(await getDiagnostics());
+  }, []);
   useEffect(() => {
     void refreshDevice();
   }, [refreshDevice]);
@@ -76,6 +88,17 @@ export function NotificationSettings() {
       fail(e);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const localTest = async () => {
+    try {
+      await showLocalTest();
+      toast({ title: 'Local test shown', description: 'Check your notification shade.' });
+    } catch (e) {
+      fail(e);
+    } finally {
+      setDiag(await getDiagnostics());
     }
   };
 
@@ -147,6 +170,21 @@ export function NotificationSettings() {
             </>
           )}
         </div>
+      )}
+
+      {diag && (
+        <details className="rounded-2xl bg-surface p-4 text-sm shadow-[inset_0_0_0_1px_var(--line)]">
+          <summary className="cursor-pointer font-medium text-ink-muted">Diagnostics</summary>
+          <dl className="mt-3 space-y-1 text-ink">
+            <div className="flex justify-between gap-3"><dt className="text-ink-muted">Permission</dt><dd>{diag.permission}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-ink-muted">Service worker</dt><dd className="break-all text-right">{diag.workerUrl}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-ink-muted">Subscription</dt><dd>{diag.hasSubscription ? 'yes' : 'no'}</dd></div>
+          </dl>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={localTest}>Show local test</Button>
+            <Button variant="secondary" onClick={sendTest} disabled={busy}>Send test notification</Button>
+          </div>
+        </details>
       )}
     </section>
   );

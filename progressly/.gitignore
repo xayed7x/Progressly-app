@@ -31,9 +31,6 @@ next-env.d.ts
 .vscode/
 
 # PWA related files that are generated
-public/sw.js
-public/workbox-*.js
-public/swe-worker-development.js
 
 # clerk configuration (can include secrets)
 /.clerk/

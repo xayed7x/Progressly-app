@@ -194,8 +194,14 @@ export async function sendTest(ctx: Ctx): Promise<{ sent: number }> {
     try {
       await sendWebPush(sub, testMessage());
       sent++;
+      await ctx.supabase
+        .from('push_subscriptions')
+        .update({ last_success_at: ctx.now.toISOString() })
+        .eq('endpoint', sub.endpoint)
+        .eq('user_id', ctx.userId);
     } catch (err) {
       const code = (err as { statusCode?: number }).statusCode;
+      console.error('[push] test send failed', { status: code ?? null });
       if (code === 404 || code === 410) {
         await ctx.supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint).eq('user_id', ctx.userId);
       }
