@@ -1,5 +1,7 @@
 'use client';
 
+import { resolveDisplayName } from '@/lib/buddies';
+
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Edit2, LogOut, X } from 'lucide-react';
@@ -23,7 +25,7 @@ export function ProfileSettings() {
   const [name, setName] = useState('');
 
   const fallback = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'You';
-  const displayName = profile?.display_name || fallback;
+  const displayName = resolveDisplayName(profile?.display_name, user?.user_metadata?.full_name) || fallback;
   const avatar = user?.user_metadata?.avatar_url || user?.user_metadata?.picture;
   useEffect(() => setName(displayName), [displayName]);
 

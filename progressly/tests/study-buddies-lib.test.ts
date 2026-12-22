@@ -102,3 +102,29 @@ describe('the default study plan', () => {
     expect(quickSetupSchema.safeParse({ daily_hours: 3, subjects: ['x'], exam_date: '2026-13-40' }).success).toBe(false);
   });
 });
+
+import { isReadableName, resolveDisplayName, sortBuddies, liveElapsedMinutes } from '@/lib/buddies';
+
+describe('buddy display names and live rows', () => {
+  it('accepts Latin and Bengali, rejects other scripts', () => {
+    expect(isReadableName('Zayed')).toBe(true);
+    expect(isReadableName('জায়েদ')).toBe(true);
+    expect(isReadableName('محمد')).toBe(false);
+    expect(isReadableName('  ')).toBe(false);
+  });
+  it('falls back to the Google first name', () => {
+    expect(resolveDisplayName('', 'Zayed Bin Hamid')).toBe('Zayed');
+    expect(resolveDisplayName('محمد', 'Zayed Bin')).toBe('Zayed');
+    expect(resolveDisplayName('Zed', 'Zayed Bin')).toBe('Zed');
+    expect(resolveDisplayName('', 'محمد')).toBeNull();
+  });
+  it('sorts live first then by minutes incl. running time', () => {
+    const now = Date.parse('2026-01-01T10:00:00Z');
+    const b = (id: string, m: number, live = false) => ({
+      buddy_id: id, display_name: id, studied_minutes: m, target_minutes: 60, is_live: live,
+      live_subject: live ? 'Physics' : null, live_since: live ? '2026-01-01T09:30:00Z' : null, subjects_today: [], room_ids: [],
+    });
+    expect(liveElapsedMinutes('2026-01-01T09:30:00Z', now)).toBe(30);
+    expect(sortBuddies([b('a', 90), b('b', 10, true), b('c', 50)], now).map((x) => x.buddy_id)).toEqual(['b', 'a', 'c']);
+  });
+});

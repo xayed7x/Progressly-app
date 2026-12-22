@@ -13,6 +13,7 @@ import { BuddiesSettings } from './BuddiesSettings';
 import { NotificationSettings } from './NotificationSettings';
 import { AppearanceSettings } from './AppearanceSettings';
 import { InstallSettings } from './InstallSettings';
+import { PrivacySettings } from './PrivacySettings';
 
 /** Profile / Study / Sprint / Buddies / Notifications / Appearance / Install app. */
 export default function SettingsPage() {
@@ -42,6 +43,7 @@ export default function SettingsPage() {
       <BuddiesSettings />
       <NotificationSettings />
       <AppearanceSettings />
+      <PrivacySettings />
       <InstallSettings />
 
       <QuickSetup

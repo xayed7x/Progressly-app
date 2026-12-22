@@ -180,7 +180,10 @@ export function startMock(scenario = 'full') {
           { buddy_id: 'b1', display_name: 'Rafi', studied_minutes: 252, target_minutes: 420, is_live: true, live_subject: 'Physics', live_since: new Date(Date.now() - 41 * 60_000).toISOString(), subjects_today: ['Physics', 'Math'], room_ids: [] },
           { buddy_id: 'b2', display_name: 'Nila', studied_minutes: 118, target_minutes: 300, is_live: false, live_subject: null, live_since: null, subjects_today: ['Chemistry'], room_ids: [] },
           { buddy_id: 'b3', display_name: 'Tania', studied_minutes: 0, target_minutes: 240, is_live: false, live_subject: null, live_since: null, subjects_today: [], room_ids: [] },
-        ]);
+          { buddy_id: 'b4', display_name: 'Sumaiya Rahman', studied_minutes: 640, target_minutes: 600, is_live: false, live_subject: null, live_since: null, subjects_today: ['Biology'], room_ids: [] },
+          { buddy_id: 'b5', display_name: 'Arif', studied_minutes: 30, target_minutes: 0, is_live: false, live_subject: null, live_since: null, subjects_today: [], room_ids: [] },
+          { buddy_id: 'b6', display_name: 'Mehedi Hasan Chowdhury', studied_minutes: 75, target_minutes: 180, is_live: true, live_subject: 'Higher Mathematics', live_since: new Date(Date.now() - 12 * 60_000).toISOString(), subjects_today: [], room_ids: [] },
+        ].slice(0, Number(process.env.MOCK_BUDDIES ?? 3)));
       }
       if (fn === 'get_weekly_ranking') {
         return send(200, state.scenario === 'empty' ? [] : [

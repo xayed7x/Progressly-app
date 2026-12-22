@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase-client";
 import AuthCard from "./_components/AuthCard";
@@ -56,7 +57,11 @@ export default function HomePage() {
         </div>
       </div>
 
-
+      <p className="mt-6 text-center text-xs text-ink-muted">
+        <Link href="/privacy" className="underline-offset-2 hover:underline">Privacy</Link>
+        <span aria-hidden="true"> · </span>
+        <Link href="/terms" className="underline-offset-2 hover:underline">Terms</Link>
+      </p>
     </main>
   );
 }

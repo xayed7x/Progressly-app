@@ -3,6 +3,8 @@ import * as webpush from 'web-push';
 import { z } from 'zod';
 import type { Ctx } from './context';
 import { badRequest, unwrap } from './errors';
+import { trackEvent } from './events';
+import { vapidSubject } from '@/lib/contact';
 import { isStudyCategory } from '@/lib/study';
 import { deliver, groupTargets, type DispatchDeps, type PushSub, type TargetRow } from '@/lib/push/dispatch';
 import { buddyJoinedMessage, buddyLiveMessage, testMessage, type PushPayload } from '@/lib/push/messages';
@@ -18,7 +20,7 @@ export function isPushConfigured(): boolean {
   if (configured !== null) return configured;
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const priv = process.env.VAPID_PRIVATE_KEY;
-  const subject = process.env.VAPID_SUBJECT;
+  const subject = vapidSubject();
   if (pub && priv && subject) {
     webpush.setVapidDetails(subject, pub, priv);
     configured = true;
@@ -132,6 +134,7 @@ export async function subscribeDevice(ctx: Ctx, input: unknown): Promise<{ succe
       p_user_agent: parsed.data.user_agent ?? null,
     })
   );
+  trackEvent(ctx.supabase, 'push_enabled');
   return { success: true };
 }
 

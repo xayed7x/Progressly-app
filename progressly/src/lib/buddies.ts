@@ -25,7 +25,7 @@ export function toBuddySummary(row: Record<string, unknown>): BuddySummary {
   const strArr = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
   return {
     buddy_id: String(row.buddy_id ?? ''),
-    display_name: typeof row.display_name === 'string' && row.display_name ? row.display_name : 'Buddy',
+    display_name: isReadableName(row.display_name as string) ? (row.display_name as string).trim() : 'Buddy',
     studied_minutes: num(row.studied_minutes),
     target_minutes: num(row.target_minutes),
     is_live: row.is_live === true,
@@ -110,4 +110,38 @@ export function newBuddyNames(
   if (known === null) return [];
   const seen = new Set(known);
   return current.filter((b) => !seen.has(b.buddy_id)).map((b) => b.display_name);
+}
+
+/** Names the app fonts can draw: Latin + Bengali letters, digits, punctuation, marks. Anything else shows as boxes. */
+const READABLE_NAME = /^[\p{Script=Latin}\p{Script=Bengali}\p{N}\p{P}\p{M}\p{Zs}]+$/u;
+
+export function isReadableName(name: string | null | undefined): name is string {
+  const n = (name ?? '').trim();
+  return n.length > 0 && READABLE_NAME.test(n) && /\p{L}/u.test(n);
+}
+
+export function firstWord(name: string): string {
+  return name.trim().split(/\s+/)[0] ?? '';
+}
+
+/** What to call someone: their saved name if readable, else the Google account's first name, else null. */
+export function resolveDisplayName(saved: string | null | undefined, googleName: string | null | undefined): string | null {
+  if (isReadableName(saved)) return saved.trim();
+  if (isReadableName(googleName)) return firstWord(googleName);
+  return null;
+}
+
+/** Minutes a buddy has been live since `liveSince` (0 when not live or the timestamp is bad). */
+export function liveElapsedMinutes(liveSince: string | null, nowMs: number): number {
+  if (!liveSince) return 0;
+  const t = Date.parse(liveSince);
+  return Number.isFinite(t) ? Math.max(0, Math.floor((nowMs - t) / 60000)) : 0;
+}
+
+/** Live first, then most minutes today (including the running session), then name. */
+export function sortBuddies(list: readonly BuddySummary[], nowMs: number): BuddySummary[] {
+  const total = (b: BuddySummary) => b.studied_minutes + (b.is_live ? liveElapsedMinutes(b.live_since, nowMs) : 0);
+  return [...list].sort(
+    (a, b) => Number(b.is_live) - Number(a.is_live) || total(b) - total(a) || a.display_name.localeCompare(b.display_name)
+  );
 }

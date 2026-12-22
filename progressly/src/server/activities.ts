@@ -3,12 +3,14 @@ import { z } from 'zod';
 import type { Ctx } from './context';
 import { badRequest, notFound, unwrap, unwrapRequired } from './errors';
 import { fetchAllRows } from './db';
+import { trackEvent } from './events';
 import type { CategoryRow } from './categories';
 import { assertStudyCategory, loadStudyScope, type StudyScope } from './study-scope';
 import { getEffectiveDate } from './effective-date';
 import { refreshMetrics } from './metrics';
 import {
   addDays,
+  durationMinutes,
   isValidDateStr,
   isValidTimeStr,
   normalizeTime,
@@ -117,6 +119,7 @@ export async function createActivity(ctx: Ctx, input: unknown): Promise<Activity
   ) as ActivityRow;
 
   await refreshMetrics(ctx, { affectedDates: [effectiveDate] });
+  trackEvent(ctx.supabase, 'session_completed', { minutes: Math.max(0, durationMinutes(row.start_time, row.end_time)) });
 
   return toActivityDto(row, new Map([[category.id, category]]));
 }

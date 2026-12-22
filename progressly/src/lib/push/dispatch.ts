@@ -45,6 +45,11 @@ export function isGoneError(err: unknown): boolean {
   return code === 404 || code === 410;
 }
 
+/** /dashboard -> /dashboard?n=evening_reminder */
+export function withSource(url: string, type: PushType): string {
+  return `${url}${url.includes('?') ? '&' : '?'}n=${type}`;
+}
+
 export async function deliver(
   target: UserTarget,
   type: PushType,
@@ -63,12 +68,14 @@ export async function deliver(
   if (!verdict.ok) return { sent: 0, dropped: 0, failed: [], skipped: verdict.reason };
   if (target.subs.length === 0) return { sent: 0, dropped: 0, failed: [], skipped: 'no_devices' };
 
+  // Taps are counted: the page reads ?n=<type> once and reports notification_opened.
+  const sendPayload: PushPayload = { ...payload, url: withSource(payload.url, type) };
   const ok: string[] = [];
   let dropped = 0;
   const failed: number[] = [];
   for (const sub of target.subs) {
     try {
-      await deps.send(sub, payload);
+      await deps.send(sub, sendPayload);
       ok.push(sub.endpoint);
     } catch (err) {
       if (isGoneError(err)) {

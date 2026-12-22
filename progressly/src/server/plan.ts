@@ -6,6 +6,7 @@ import { loadStudy } from './study';
 import { loadStudyScope } from './study-scope';
 import { listActivitiesBetween } from './activities';
 import { generateText, geminiConfigured } from './ai/gemini';
+import { trackEvent } from './events';
 import { localParts } from '@/lib/push/rules';
 import { diffDays, startOfWeek } from '@/lib/time';
 import { durationMinutes } from '@/lib/time';
@@ -72,17 +73,27 @@ export async function planMyDay(ctx: Ctx): Promise<DayPlan & { used_today: numbe
     used_today: used,
     limit: PLAN_DAILY_LIMIT,
   });
-  if (remaining < 15 || !geminiConfigured()) return basic(null);
+  if (remaining < 15 || !geminiConfigured()) {
+    if (remaining >= 15) trackEvent(ctx.supabase, 'plan_created', { source: 'basic' });
+    return basic(null);
+  }
 
   const quota = await consumePlan(ctx);
   if (quota && !quota.allowed) throw new ApiError(429, PLAN_LIMIT_MESSAGE, 'plan_limit');
-  if (!quota) return basic(null);
+  if (!quota) {
+    trackEvent(ctx.supabase, 'plan_created', { source: 'basic' });
+    return basic(null);
+  }
 
   const text = await generateText(
     { system: PLAN_SYSTEM_PROMPT, prompt: buildPlanPrompt(input), maxOutputTokens: 1024, json: true, temperature: 0.4 },
     'plan'
   );
   const blocks = text ? validateAiPlan(text, input) : null;
-  if (!blocks) return basic(quota.used);
+  if (!blocks) {
+    trackEvent(ctx.supabase, 'plan_created', { source: 'basic' });
+    return basic(quota.used);
+  }
+  trackEvent(ctx.supabase, 'plan_created', { source: 'ai' });
   return { blocks, source: 'ai', remaining_minutes: remaining, used_today: quota.used, limit: PLAN_DAILY_LIMIT };
 }

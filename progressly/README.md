@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Progressly
 
-## Getting Started
+A study timer with a 100-day sprint, study buddies, a weekly ranking and an AI coach.
+See `../PROJECT.md` for the architecture and `.env.example` for every environment variable.
 
-First, run the development server:
+## Develop
 
 ```bash
+npm install
+cp .env.example .env.local   # fill in Supabase keys
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run lint && npx tsc --noEmit && npx vitest run --pool=vmThreads && npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Database
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+SQL lives in `../migrations/` and is applied by hand, in order, in the Supabase SQL editor (001 ... 011).
+No service-role key is used by the app: everything runs as the signed-in user (RLS) or through SECURITY DEFINER functions.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Analytics (first-party)
 
-## Learn More
+Events are written to `app_events` through `record_event()` (migration 011). The views below are for the operator only
+(run them in the Supabase SQL editor); signed-in users cannot read them. Days are UTC.
 
-To learn more about Next.js, take a look at the following resources:
+```sql
+-- Daily active users (people who opened the app)
+select * from analytics_dau;
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+-- Retention: share of each first-open cohort that came back exactly 1 / 7 / 30 days later (NULL = not yet known)
+select * from analytics_retention;
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+-- Finished sessions per active user, per day (plus total minutes)
+select * from analytics_sessions_per_active_user;
 
-## Deploy on Vercel
+-- Invites created and accepted per inviter
+select * from analytics_invites_per_inviter;
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+-- Funnel over the last 30 days: how many people reached each step
+select name, count(distinct user_id) as people, count(*) as events
+  from app_events
+ where created_at > now() - interval '30 days'
+ group by name
+ order by people desc;
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Events: `app_open`, `setup_completed`, `session_started`, `session_completed` (minutes), `invite_created`,
+`invite_accepted` (stores the inviter), `push_enabled`, `plan_created` (ai/basic), `notification_opened` (type).
+No notes, subject names or emails are stored.
+
+## Notifications cron
+
+`POST /api/cron/notify` runs every 15 minutes (pg_cron). Send header `x-cron-dry-run: 1` with the same secret to see
+every decision without sending anything.

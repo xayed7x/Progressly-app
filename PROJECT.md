@@ -17,6 +17,8 @@ Progressly is a single Next.js 15 app on Vercel talking to Supabase (Postgres + 
 - **AI coach** (`/chat`): on by default (`NEXT_PUBLIC_COACH_ENABLED=false` hides it). 15 messages a day, enforced in SQL. Model: `GEMINI_MODEL` (default `gemini-3.5-flash-lite`); one retry on 429/500/503 before streaming; a broken stream ends with "(answer cut off - please ask again)".
 - **Plan my day** (Home): one AI call returns timed blocks (subject, minutes, start) with a Start button each. Max 3 a day (`consume_plan_request`). Falls back to a plain split when the AI is off, busy or answers badly.
 - **AI notification texts**: the evening reminder, the weekly result and the opt-in morning plan (Settings > Notifications, default off) use a short AI text (max 140 chars) with the plain template as fallback. Max 3 AI texts per person per day. The model sees only the person's own numbers, subject names, days to the exam and buddy totals they can already see. Logs hold counts and status codes only.
+- **Privacy & data** (Settings): Download my data (JSON), Delete my account (type DELETE; SQL `delete_my_account()` removes data and login). `/privacy` and `/terms` are plain-English pages; the contact email comes from `CONTACT_EMAIL` and is hidden until set.
+- **Analytics**: first-party `app_events` (migration 011) with operator-only SQL views; queries are in `progressly/README.md`.
 - **Install as an app** (PWA), light and dark theme.
 
 Old rows of non-study categories (from the earlier life-logging version) are still in the database and are **never shown or counted**.
@@ -71,6 +73,7 @@ See `progressly/.env.example`.
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | public / secret | Web push |
 | `CRON_SECRET` | secret | Authorizes `/api/cron/notify` (same value as the Vault secret `progressly_cron_secret`) |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | secret | AI coach, Plan my day, AI notification texts |
+| `CONTACT_EMAIL` | server | Contact on /privacy, /terms and the web-push VAPID subject (`mailto:CONTACT_EMAIL`) |
 | `NEXT_PUBLIC_COACH_ENABLED` | public | Coach is on unless this is `false` |
 
 ## Deployment

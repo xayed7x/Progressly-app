@@ -4,6 +4,7 @@ import { after } from 'next/server';
 import { isPushConfigured, listBuddyIds, notifyInviterJoined } from './push';
 import type { Ctx } from './context';
 import { ApiError, badRequest, unwrap } from './errors';
+import { trackEvent } from './events';
 import { getEffectiveDate } from './effective-date';
 import { isMissingStudySchema } from './study';
 import { parseInviteInput, toBuddySummary } from '@/lib/buddies';
@@ -86,6 +87,7 @@ export async function createInvite(ctx: Ctx, input: unknown): Promise<{ code: st
   const res = await ctx.supabase.rpc('create_buddy_invite', { p_room_id: roomId });
   const code = check('buddies.createInvite', res) as unknown as string | null;
   if (!code) throw badRequest('Could not create an invite.');
+  trackEvent(ctx.supabase, 'invite_created');
   return { code };
 }
 
@@ -134,6 +136,7 @@ export async function acceptCodeAndNotify(supabase: Ctx['supabase'], userId: str
 export async function acceptCode(supabase: Ctx['supabase'], code: string): Promise<AcceptResult> {
   const res = await supabase.rpc('accept_buddy_invite', { p_code: code });
   const row = ((check('buddies.accept', res) ?? []) as Record<string, unknown>[])[0];
+  if (row?.status === 'connected' || row?.status === 'room_joined') trackEvent(supabase, 'invite_accepted', { code });
   return {
     status: (typeof row?.status === 'string' ? row.status : 'invalid') as AcceptInviteStatus,
     inviter_name: typeof row?.inviter_name === 'string' ? row.inviter_name : null,

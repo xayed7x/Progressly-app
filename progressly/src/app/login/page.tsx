@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/components/AuthProvider';
 import AuthCard from '../_components/AuthCard';
@@ -21,6 +22,11 @@ export default function LoginPage() {
         <span className="text-lg font-extrabold tracking-tight text-ink">Progressly</span>
       </div>
       <AuthCard />
+      <p className="mt-6 text-center text-xs text-ink-muted">
+        <Link href="/privacy" className="underline-offset-2 hover:underline">Privacy</Link>
+        <span aria-hidden="true"> · </span>
+        <Link href="/terms" className="underline-offset-2 hover:underline">Terms</Link>
+      </p>
     </main>
   );
 }

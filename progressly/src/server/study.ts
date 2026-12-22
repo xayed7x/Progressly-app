@@ -5,6 +5,7 @@ import { ApiError, badRequest, unwrap } from './errors';
 import { createCategory, listCategories } from './categories';
 import { createChallenge, getCurrentChallenge } from './challenges';
 import { refreshMetrics } from './metrics';
+import { trackEvent } from './events';
 import { startActiveTimer } from './session';
 import { getEffectiveDate } from './effective-date';
 import { addDays, isValidDateStr } from '@/lib/time';
@@ -226,6 +227,7 @@ export async function quickSetup(
       timerStarted = true;
     }
   }
+  if (!existing.study) trackEvent(ctx.supabase, 'setup_completed'); // the first time only
   return { profile, challenge, created_plan: created, timer_started: timerStarted };
 }
 

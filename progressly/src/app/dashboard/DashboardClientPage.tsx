@@ -28,12 +28,13 @@ import { BottomSheet } from '@/components/ui/bottom-sheet';
 import type { TargetTab } from './_components/TargetSheet';
 import { Button } from '@/components/ui/button';
 import { useDashboard, useActivitiesForDate } from '@/hooks/useDashboard';
-import { useBuddies, useWeeklyRanking } from '@/hooks/useStudy';
+import { useBuddies, useWeeklyRanking, updateStudyProfile } from '@/hooks/useStudy';
 import { WeeklyRankingCard } from './_components/WeeklyRankingCard';
 import { useUser } from '@/components/AuthProvider';
 import { apiFetch, fetcher } from '@/lib/fetcher';
 import { isStudyCategory, studiedMinutes, studyTargetMinutes, studySetupPrefill, isFirstRun, DEFAULT_QUICK_SUBJECTS, type SetupPrefill } from '@/lib/study';
-import { newBuddyNames } from '@/lib/buddies';
+import { newBuddyNames, resolveDisplayName } from '@/lib/buddies';
+import { trackAppOpen, trackNotificationTap } from '@/lib/track';
 import { useToast } from '@/hooks/use-toast';
 import { PushPrompt } from './_components/PushPrompt';
 import { requestPushOffer } from '@/lib/push/client';
@@ -151,6 +152,11 @@ export default function DashboardClientPage() {
 
   // The inviter hears about it: a one-time toast the next time Home loads with a new buddy.
   useEffect(() => {
+    trackAppOpen();
+    trackNotificationTap();
+  }, []);
+
+  useEffect(() => {
     if (!buddies?.available) return;
     const KEY = 'progressly_known_buddies';
     let known: string[] | null = null;
@@ -171,6 +177,19 @@ export default function DashboardClientPage() {
       toast({ title: `${name} joined!`, description: 'You can now see each other\'s study time.' });
     }
   }, [buddies, joinedWith, toast]);
+
+  // A missing or unreadable (e.g. non-Latin) saved name falls back to the Google account's first name, once.
+  const healedName = useRef(false);
+  useEffect(() => {
+    const saved = data?.study?.profile;
+    if (!saved || healedName.current) return;
+    const google = (user?.user_metadata?.full_name || user?.user_metadata?.name) as string | undefined;
+    const fixed = resolveDisplayName(saved.display_name, google);
+    healedName.current = true;
+    if (fixed && fixed !== saved.display_name.trim()) {
+      updateStudyProfile({ display_name: fixed }).then(() => mutate()).catch(() => {});
+    }
+  }, [data, user, mutate]);
 
   // Keeps "studying now" durations and the running session's minutes fresh.
   useEffect(() => {
@@ -327,6 +346,7 @@ export default function DashboardClientPage() {
             runningNow={liveMinutes > 0 || (!!runningSession && isStudyCategory(runningSession.name, subjects))}
             onEditTarget={() => (study ? setTargetSheet('today') : startSetup())}
             onOpenBuddies={() => setShowBuddies(true)}
+            now={now}
           />
         ) : (
           <section className="rounded-3xl bg-surface p-5 shadow-[inset_0_0_0_1px_var(--line)]">

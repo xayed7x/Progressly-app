@@ -102,6 +102,10 @@ await shoot('analytics-empty', { path: '/analytics', scenario: 'empty' });
 await shoot('settings', { path: '/settings' });
 await shoot('settings-empty', { path: '/settings', scenario: 'empty' });
 await shoot('chat', { path: '/chat' });
+await shoot('privacy', { authed: false, path: '/privacy' });
+await shoot('terms', { authed: false, path: '/terms' });
+await shoot('settings-delete', { path: '/settings', after: async (p) => { await p.getByRole('button', { name: /Delete my account/i }).click(); await p.waitForTimeout(500); } });
+await shoot('dashboard-plan', { path: '/dashboard', after: async (p) => { await p.getByRole('button', { name: /Plan my day/i }).click(); await p.waitForTimeout(1500); } });
 
 writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(report, null, 2));
 await browser.close();
