@@ -18,7 +18,8 @@ const outDir = path.resolve(root, '../design-screenshots');
 mkdirSync(outDir, { recursive: true });
 const args = process.argv.slice(2);
 const only = (args.find((a) => a.startsWith('--only=')) ?? '').slice(7).split(',').filter(Boolean);
-const APP = 'http://localhost:3100';
+const PORT = process.env.SHOT_PORT ?? '3100';
+const APP = `http://localhost:${PORT}`;
 const env = {
   ...process.env,
   NEXT_PUBLIC_SUPABASE_URL: 'http://localhost:54321',
@@ -32,7 +33,7 @@ if (!args.includes('--no-build')) {
   if (b.status !== 0) process.exit(b.status ?? 1);
 }
 const mock = await startMock('full');
-const next = spawn('npx', ['next', 'start', '-p', '3100'], { cwd: root, env, shell: true, stdio: 'ignore' });
+const next = spawn('npx', ['next', 'start', '-p', PORT], { cwd: root, env, shell: true, stdio: 'ignore' });
 for (let i = 0; i < 60; i++) {
   try { if ((await fetch(APP + '/login')).status < 500) break; } catch { /* not up yet */ }
   await new Promise((r) => setTimeout(r, 1000));
