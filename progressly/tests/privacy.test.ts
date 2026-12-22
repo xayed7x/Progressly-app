@@ -4,7 +4,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { contactEmail, vapidSubject } from '@/lib/contact';
+import { vapidSubject } from '@/lib/vapid';
 import { fakeCtx, fakeSupabase } from './helpers/fake-supabase';
 
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
@@ -12,13 +12,11 @@ vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({}) }));
 
 import { deleteMyAccount } from '@/server/account';
 
-describe('contact email', () => {
-  it('is empty until CONTACT_EMAIL is set, and VAPID subject follows it', () => {
-    expect(contactEmail({})).toBeNull();
-    expect(vapidSubject({})).toBeNull();
-    expect(contactEmail({ CONTACT_EMAIL: 'not an email' })).toBeNull();
-    expect(vapidSubject({ CONTACT_EMAIL: 'help@example.org' })).toBe('mailto:help@example.org');
-    expect(vapidSubject({ CONTACT_EMAIL: 'help@example.org', VAPID_SUBJECT: 'https://example.org' })).toBe('https://example.org');
+describe('VAPID subject', () => {
+  it('is the site URL, with no contact email needed', () => {
+    expect(vapidSubject({})).toBe('https://progressly-app.vercel.app');
+    expect(vapidSubject({ NEXT_PUBLIC_SITE_URL: 'https://example.org' })).toBe('https://example.org');
+    expect(vapidSubject({ NEXT_PUBLIC_SITE_URL: 'not a url' })).toBe('https://progressly-app.vercel.app');
   });
 
   it('no personal address is hard-coded anywhere in the repository sources', () => {

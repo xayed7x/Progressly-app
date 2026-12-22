@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Ctx } from './context';
 import { badRequest, unwrap } from './errors';
 import { trackEvent } from './events';
-import { vapidSubject } from '@/lib/contact';
+import { vapidSubject } from '@/lib/vapid';
 import { isStudyCategory } from '@/lib/study';
 import { deliver, groupTargets, type DispatchDeps, type PushSub, type TargetRow } from '@/lib/push/dispatch';
 import { buddyJoinedMessage, buddyLiveMessage, testMessage, type PushPayload } from '@/lib/push/messages';
@@ -21,7 +21,7 @@ export function isPushConfigured(): boolean {
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const priv = process.env.VAPID_PRIVATE_KEY;
   const subject = vapidSubject();
-  if (pub && priv && subject) {
+  if (pub && priv) {
     webpush.setVapidDetails(subject, pub, priv);
     configured = true;
   } else {

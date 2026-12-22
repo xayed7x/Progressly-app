@@ -24,12 +24,6 @@ export function LegalPage({ title, updated, children }: { title: string; updated
   );
 }
 
-export function LegalContact({ email }: { email: string | null }) {
-  return email ? (
-    <p>
-      Questions or requests: <a href={`mailto:${email}`}>{email}</a>
-    </p>
-  ) : (
-    <p>You can do the most important things yourself in Settings &gt; Privacy &amp; data (download or delete your data).</p>
-  );
+export function LegalContact() {
+  return <p>You can do the most important things yourself in Settings &gt; Privacy &amp; data (download or delete your data). For anything else, contact us through the app.</p>;
 }

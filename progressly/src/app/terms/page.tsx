@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { LegalContact, LegalPage } from '../_components/LegalPage';
-import { contactEmail } from '@/lib/contact';
 
 export const metadata: Metadata = { title: 'Terms | Progressly', description: 'The simple rules for using Progressly.' };
 export const dynamic = 'force-dynamic';
@@ -34,7 +33,7 @@ export default function TermsPage() {
       <p>You can delete your account whenever you like. We may suspend accounts that break these rules.</p>
 
       <p>How we handle your data is explained in the <a href="/privacy">Privacy page</a>.</p>
-      <LegalContact email={contactEmail()} />
+      <LegalContact />
     </LegalPage>
   );
 }

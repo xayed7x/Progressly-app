@@ -1,10 +1,7 @@
 import type { Metadata } from 'next';
 import { LegalContact, LegalPage } from '../_components/LegalPage';
-import { contactEmail } from '@/lib/contact';
 
 export const metadata: Metadata = { title: 'Privacy | Progressly', description: 'What Progressly stores, why, and how to download or delete it.' };
-// Read CONTACT_EMAIL when the page is requested, so setting it needs no rebuild.
-export const dynamic = 'force-dynamic';
 
 export default function PrivacyPage() {
   return (
@@ -54,7 +51,7 @@ export default function PrivacyPage() {
       <h2>Changes</h2>
       <p>If this page changes in a way that matters, we will say so in the app.</p>
 
-      <LegalContact email={contactEmail()} />
+      <LegalContact />
     </LegalPage>
   );
 }
