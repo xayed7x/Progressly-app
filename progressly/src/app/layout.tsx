@@ -37,9 +37,9 @@ export default function RootLayout({
               "@context": "https://schema.org",
               "@type": "WebApplication",
               "name": "Progressly",
-              "applicationCategory": "ProductivityApplication",
+              "applicationCategory": "EducationalApplication",
               "operatingSystem": "Any",
-              "description": "Progressly helps achievers track their 24 hours, plan better, and progress toward their goals. The AI-powered productivity app for time tracking, daily planning, and progress monitoring.",
+              "description": "Progressly helps students study every day: set a daily target, time your subjects, keep a 100-day streak and study with friends.",
               "url": "https://progressly-app.vercel.app",
               "author": {
                 "@type": "Organization",
@@ -50,18 +50,11 @@ export default function RootLayout({
                 "price": "0",
                 "priceCurrency": "USD"
               },
-              "aggregateRating": {
-                "@type": "AggregateRating",
-                "ratingValue": "4.8",
-                "ratingCount": "150"
-              },
               "featureList": [
-                "AI-powered time tracking",
-                "Goal setting and progress monitoring", 
-                "Beautiful analytics dashboard",
-                "Progressive Web App (PWA)",
-                "Offline functionality",
-                "Cross-platform compatibility"
+                "Study timer by subject",
+                "Daily study target and 100-day streak",
+                "Study with friends",
+                "Installable app (PWA)"
               ]
             })
           }}

@@ -49,8 +49,6 @@ describe('coach prompt + context', () => {
       stats: null,
       metrics: [],
       dailyTotals: {},
-      goals: [],
-      targets: [],
     });
     expect(text).toContain('no active challenge');
     expect(text).toContain('nothing logged');

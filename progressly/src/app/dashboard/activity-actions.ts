@@ -14,13 +14,13 @@ export async function logActivity(formData: FormData, target_date: string) {
   const start = formData.get("start_time");
   const end = formData.get("end_time");
 
-  if (!name || !start || !end || !categoryRaw) {
+  if (!start || !end || !categoryRaw) {
     return { success: false as const, error: "All fields are required." };
   }
 
   const result = await action((ctx) =>
     createActivity(ctx, {
-      activity_name: String(name),
+      activity_name: name ? String(name) : undefined,
       start_time: String(start),
       end_time: String(end),
       category_id: Number(categoryRaw),

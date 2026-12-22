@@ -1,72 +1,77 @@
 import { describe, expect, it } from 'vitest';
-import { computeEffectiveDate } from '@/lib/time/effective-date';
+import { clampDayStartHour, computeEffectiveDate, studyDayOf } from '@/lib/time/effective-date';
 import { todayInTimeZone } from '@/lib/time';
 
 const TZ = 'Asia/Dhaka'; // UTC+6, no DST
-const SLEEP = 7;
-
-// Evening of Dec 20 in Dhaka: some work and a night sleep that ends at 04:30 on Dec 21.
-const daytime = { effective_date: '2026-12-20', start_time: '09:00:00', end_time: '17:00:00', category_id: 1 };
-const nightSleep = { effective_date: '2026-12-20', start_time: '22:00:00', end_time: '04:30:00', category_id: SLEEP };
-
 const at = (iso: string) => new Date(iso);
+/** A moment given as Dhaka wall-clock time. */
+const dhaka = (iso: string) => new Date(`${iso}+06:00`);
 
-describe('effective date in Asia/Dhaka', () => {
+describe('study day (starts at day_start_hour, default 04:00)', () => {
   it('uses the USER timezone for "today", not the server clock', () => {
-    // 18:30Z on Dec 20 is already 00:30 on Dec 21 in Dhaka.
     expect(todayInTimeZone(TZ, at('2026-12-20T18:30:00Z'))).toBe('2026-12-21');
     expect(todayInTimeZone('UTC', at('2026-12-20T18:30:00Z'))).toBe('2026-12-20');
   });
 
-  it('just after midnight (00:30) the user is still living Dec 20', () => {
-    const r = computeEffectiveDate({
-      now: at('2026-12-20T18:30:00Z'),
-      timeZone: TZ,
-      sleepCategoryIds: [SLEEP],
-      activities: [daytime],
-    });
+  it('00:30 is still the previous study day', () => {
+    const r = computeEffectiveDate({ now: dhaka('2026-12-21T00:30:00'), timeZone: TZ });
     expect(r.today).toBe('2026-12-21');
     expect(r.effectiveDate).toBe('2026-12-20');
   });
 
-  it('at 05:00 with the night sleep logged and finished, the new day has started', () => {
+  it('03:59 is the previous day, 04:00 starts the new one', () => {
+    expect(computeEffectiveDate({ now: dhaka('2026-12-21T03:59:00'), timeZone: TZ }).effectiveDate).toBe('2026-12-20');
+    expect(computeEffectiveDate({ now: dhaka('2026-12-21T04:00:00'), timeZone: TZ }).effectiveDate).toBe('2026-12-21');
+  });
+
+  it('does not depend on anything logged (no sleep detection)', () => {
+    // 05:00 with nothing logged at all: the new day has simply started.
+    expect(computeEffectiveDate({ now: dhaka('2026-12-21T05:00:00'), timeZone: TZ }).effectiveDate).toBe('2026-12-21');
+  });
+
+  it('honours a custom day start hour', () => {
+    const input = { now: dhaka('2026-12-21T05:30:00'), timeZone: TZ };
+    expect(computeEffectiveDate({ ...input, dayStartHour: 6 }).effectiveDate).toBe('2026-12-20');
+    expect(computeEffectiveDate({ ...input, dayStartHour: 5 }).effectiveDate).toBe('2026-12-21');
+    expect(computeEffectiveDate({ ...input, dayStartHour: 0 }).effectiveDate).toBe('2026-12-21');
+  });
+
+  it('clamps nonsense hours to 0-12 and falls back to 4', () => {
+    expect(clampDayStartHour(99)).toBe(12);
+    expect(clampDayStartHour(-3)).toBe(0);
+    expect(clampDayStartHour('x')).toBe(4);
+    expect(clampDayStartHour(4.9)).toBe(4);
+  });
+
+  it('studyDayOf places an instant on its study day', () => {
+    expect(studyDayOf(dhaka('2026-12-21T03:30:00'), TZ, 4)).toBe('2026-12-20');
+    expect(studyDayOf(dhaka('2026-12-21T04:30:00'), TZ, 4)).toBe('2026-12-21');
+  });
+});
+
+describe('manual "End day"', () => {
+  it('ends the evening early: 22:00 -> the next study day (tomorrow)', () => {
     const r = computeEffectiveDate({
-      now: at('2026-12-20T23:00:00Z'), // 05:00 Dec 21 in Dhaka
+      now: dhaka('2026-12-20T22:30:00'),
       timeZone: TZ,
-      sleepCategoryIds: [SLEEP],
-      activities: [daytime, nightSleep],
+      manualEndDay: { date: '2026-12-21', endedAt: dhaka('2026-12-20T22:00:00') },
     });
-    expect(r.today).toBe('2026-12-21');
     expect(r.effectiveDate).toBe('2026-12-21');
+    expect(r.reason).toBe('manual-end-day');
   });
 
-  it('at 05:00 WITHOUT a logged night sleep it is still Dec 20', () => {
-    const r = computeEffectiveDate({
-      now: at('2026-12-20T23:00:00Z'),
-      timeZone: TZ,
-      sleepCategoryIds: [SLEEP],
-      activities: [daytime],
-    });
-    expect(r.effectiveDate).toBe('2026-12-20');
+  it('never goes backward and ignores dates further than tomorrow', () => {
+    const now = dhaka('2026-12-20T10:00:00');
+    expect(computeEffectiveDate({ now, timeZone: TZ, manualEndDay: { date: '2026-12-10', endedAt: now } }).effectiveDate).toBe('2026-12-20');
+    expect(computeEffectiveDate({ now, timeZone: TZ, manualEndDay: { date: '2026-12-25', endedAt: now } }).effectiveDate).toBe('2026-12-20');
   });
 
-  it('after local noon with nothing logged for the new date it rolls over anyway', () => {
+  it('expires after 48 hours', () => {
     const r = computeEffectiveDate({
-      now: at('2026-12-21T06:30:00Z'), // 12:30 Dec 21 in Dhaka
+      now: dhaka('2026-12-22T23:00:00'),
       timeZone: TZ,
-      sleepCategoryIds: [SLEEP],
-      activities: [daytime],
+      manualEndDay: { date: '2026-12-21', endedAt: dhaka('2026-12-20T20:00:00') },
     });
-    expect(r.effectiveDate).toBe('2026-12-21');
-  });
-
-  it('is never in the future', () => {
-    const r = computeEffectiveDate({
-      now: at('2026-12-20T05:00:00Z'), // 11:00 Dec 20
-      timeZone: TZ,
-      sleepCategoryIds: [SLEEP],
-      activities: [{ ...daytime, effective_date: '2026-12-25' }],
-    });
-    expect(r.effectiveDate <= r.today).toBe(true);
+    expect(r.effectiveDate).toBe('2026-12-22'); // base day is already later
   });
 });

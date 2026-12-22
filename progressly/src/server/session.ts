@@ -12,15 +12,16 @@ const endDaySchema = z.object({
 
 /**
  * "End my day": advance the effective date manually (cross-device).
- * The new date may not be in the user's future (their timezone) nor more than
- * 2 days in the past.
+ * The new date must be after the current study day and at most tomorrow (their timezone):
+ * you can end the evening early, but not skip days.
  */
 export async function endDay(ctx: Ctx, input: unknown): Promise<{ effective_date: string }> {
   const parsed = endDaySchema.safeParse(input);
   if (!parsed.success) throw badRequest('Invalid date.');
   const date = parsed.data.new_effective_date;
   const today = todayInTimeZone(ctx.timeZone, ctx.now);
-  if (date > today || date < addDays(today, -2)) throw badRequest('That date is not allowed.');
+  const current = (await getEffectiveDate(ctx)).effectiveDate;
+  if (date <= current || date > addDays(today, 1)) throw badRequest('Your day is already ended.');
 
   unwrap(
     'session.endDay',

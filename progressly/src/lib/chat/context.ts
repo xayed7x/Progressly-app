@@ -21,8 +21,6 @@ export interface CoachContextInput {
   metrics: DailyChallengeMetrics[];
   /** Per-category totals by effective date (minutes). Days with no activity may be absent. */
   dailyTotals: Record<string, CategoryTotal[]>;
-  goals: string[];
-  targets: { category_name: string; target_hours: number }[];
 }
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -52,7 +50,7 @@ function dayLine(date: string, totals: CategoryTotal[] | undefined): string {
 }
 
 export function buildCoachContext(input: CoachContextInput): string {
-  const { today, effectiveDate, challenge, stats, metrics, dailyTotals, goals, targets } = input;
+  const { today, effectiveDate, challenge, stats, metrics, dailyTotals } = input;
   const lines: string[] = [];
 
   lines.push('--- DATA ABOUT THE USER (the only facts you may rely on) ---');
@@ -120,14 +118,8 @@ export function buildCoachContext(input: CoachContextInput): string {
     lines.push('No challenge, so no completion data.');
   }
 
-  // ---- goals / targets ----
-  lines.push('', '## Goals');
-  lines.push(...(goals.length ? goals.map((g) => `• ${g}`) : ['None set.']));
-  lines.push('', '## Daily time targets');
-  lines.push(...(targets.length ? targets.map((t) => `• ${t.category_name}: ${t.target_hours}h/day`) : ['None set.']));
-
   // ---- compact per-day time summary ----
-  lines.push('', `## Time per category, last ${CONTEXT_SUMMARY_DAYS} days`);
+  lines.push('', `## Study time per subject, last ${CONTEXT_SUMMARY_DAYS} days`);
   for (let i = CONTEXT_SUMMARY_DAYS - 1; i >= 0; i--) {
     const date = addDays(effectiveDate, -i);
     lines.push(dayLine(date, dailyTotals[date]));

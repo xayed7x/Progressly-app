@@ -7,7 +7,6 @@
  */
 import { durationMinutes } from '@/lib/time';
 import { commitmentAppliesOn } from '@/lib/challenge';
-import { defaultActivityCategories } from '@/lib/constants';
 import type { Commitment } from '@/lib/types';
 
 const LEGACY_STUDY_NAMES = ['study', 'skill development'];
@@ -101,14 +100,6 @@ export interface SetupPrefill {
   examDate: string;
 }
 
-/** Obvious life categories that are never a study subject (never prefilled in Quick Setup). */
-const NON_STUDY_RE =
-  /\b(youtube|social media|sleep|sleeping|eating|nutrition|work|family|leisure|transportation|chores?|personal time|health|fitness|spiritual)\b/i;
-
-export function isNonStudyName(name: string): boolean {
-  return NON_STUDY_RE.test(name);
-}
-
 /** True for a brand-new user: study tables exist, no profile and no plan at all. Home opens Quick Setup for them. */
 export function isFirstRun(
   data: { study_available: boolean; study: unknown | null; challenge?: unknown | null } | null | undefined
@@ -119,8 +110,7 @@ export function isFirstRun(
 /**
  * What Quick Setup starts with for someone who already has a plan:
  *  - daily target = the active challenge's Study commitment (else 6h);
- *  - subjects = their own categories that are not one of the built-in life categories
- *    (Sleep, Work, Social Media ...), i.e. the ones they created, like "Physics";
+ *  - subjects = their study categories (never the generic legacy "Study" ones), like "Physics";
  *  - exam date empty.
  * If a study profile already exists it wins over all of that.
  */
@@ -135,10 +125,7 @@ export function studySetupPrefill(
     const h = profile.daily_target_minutes > 0 ? Math.min(16, Math.max(0.5, profile.daily_target_minutes / 60)) : 6;
     return { hours: h, subjects: profile.subjects, examDate: profile.exam_date ?? '' };
   }
-  const builtIn = new Set(defaultActivityCategories.map((n) => n.toLowerCase()));
-  const own = categories
-    .map((c) => c.name)
-    .filter((n) => !builtIn.has(n.trim().toLowerCase()) && !isNonStudyName(n));
+  const own = categories.map((c) => c.name).filter((n) => !LEGACY_STUDY_NAMES.includes(n.trim().toLowerCase()));
   const subjects = normalizeSubjects(own);
 
   const minutes = challenge && challenge.state !== 'completed' ? studyTargetMinutes(challenge.commitments, date) : null;

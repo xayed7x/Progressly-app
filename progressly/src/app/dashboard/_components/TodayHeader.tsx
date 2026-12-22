@@ -23,6 +23,8 @@ interface TodayHeaderProps {
   challengeCompleted: boolean;
   /** Current streak in days (the flame is amber, the only amber on Home). */
   streak: number;
+  /** False once the day was already ended (the next study day has started early). */
+  canEndDay?: boolean;
   onEndDay: () => void;
 }
 
@@ -37,7 +39,7 @@ function hourIn(timeZone: string): number {
 }
 
 /** One compact row: greeting + "Day 1/100" on the left; streak flame and a labelled "End day" on the right. */
-export function TodayHeader({ firstName, timeZone, dayNumber, totalDays, challengeCompleted, streak, onEndDay }: TodayHeaderProps) {
+export function TodayHeader({ firstName, timeZone, dayNumber, totalDays, challengeCompleted, streak, canEndDay = true, onEndDay }: TodayHeaderProps) {
   const greeting = `${GREETING[dayPart(hourIn(timeZone))]}, ${firstName}`;
   return (
     <header className="flex items-center justify-between gap-2">
@@ -65,9 +67,11 @@ export function TodayHeader({ firstName, timeZone, dayNumber, totalDays, challen
           <Flame className={streak > 0 ? 'h-5 w-5 fill-streak text-streak' : 'h-5 w-5 text-ink-muted'} aria-hidden="true" />
           {streak}
         </span>
-        <Button variant="ghost" size="sm" onClick={onEndDay} className="px-3">
-          End day
-        </Button>
+        {canEndDay && (
+          <Button variant="ghost" size="sm" onClick={onEndDay} className="px-3">
+            End day
+          </Button>
+        )}
         {COACH_ENABLED && (
           <Button variant="ghost" size="icon" asChild>
             <Link href="/chat" aria-label="Talk to your coach" title="Talk to your coach">

@@ -2,7 +2,8 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
-import { safeTimeZone, isValidTimeZone } from '@/lib/time';
+import { safeTimeZone, isValidTimeZone, DEFAULT_WEEK_START_DAY } from '@/lib/time';
+import { clampDayStartHour, DEFAULT_DAY_START_HOUR } from '@/lib/time/effective-date';
 import { ApiError, unauthorized } from './errors';
 
 export { TIMEZONE_COOKIE_NAME as TIMEZONE_COOKIE } from '@/lib/time/constants';
@@ -15,6 +16,10 @@ export interface Ctx {
   userId: string;
   /** IANA timezone of the user (never the server's). */
   timeZone: string;
+  /** Local hour (0-12) the study day starts. Default 4. */
+  dayStartHour: number;
+  /** First day of the study week (0 = Sunday ... 6 = Saturday). Default Saturday. */
+  weekStartDay: number;
   /** Injected clock (tests pass a fixed instant). */
   now: Date;
 }
@@ -32,18 +37,36 @@ export async function getContext(): Promise<Ctx | null> {
 
   const cookieStore = await cookies();
   const cookieTz = cookieStore.get(TIMEZONE_COOKIE_NAME)?.value;
-  let timeZone: string | null = isValidTimeZone(cookieTz) ? cookieTz : null;
+  const settings = await loadUserSettings(supabase, user.id);
+  const timeZone = isValidTimeZone(cookieTz) ? cookieTz : safeTimeZone(settings.timezone);
 
-  if (!timeZone) {
-    const { data } = await supabase
-      .from('user_settings')
-      .select('timezone')
-      .eq('user_id', user.id)
-      .maybeSingle();
-    timeZone = safeTimeZone(data?.timezone);
+  return { supabase, userId: user.id, timeZone, dayStartHour: settings.dayStartHour, weekStartDay: settings.weekStartDay, now: new Date() };
+}
+
+/** timezone + day_start_hour + week_start_day in one query. Falls back to defaults if migration 008 is not applied yet. */
+async function loadUserSettings(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<{ timezone: string | null; dayStartHour: number; weekStartDay: number }> {
+  const full = await supabase
+    .from('user_settings')
+    .select('timezone, day_start_hour, week_start_day')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (!full.error) {
+    const ws = Number(full.data?.week_start_day ?? DEFAULT_WEEK_START_DAY);
+    return {
+      timezone: (full.data?.timezone as string | undefined) ?? null,
+      dayStartHour: clampDayStartHour(full.data?.day_start_hour ?? DEFAULT_DAY_START_HOUR),
+      weekStartDay: Number.isInteger(ws) && ws >= 0 && ws <= 6 ? ws : DEFAULT_WEEK_START_DAY,
+    };
   }
-
-  return { supabase, userId: user.id, timeZone, now: new Date() };
+  const basic = await supabase.from('user_settings').select('timezone').eq('user_id', userId).maybeSingle();
+  return {
+    timezone: (basic.data?.timezone as string | undefined) ?? null,
+    dayStartHour: DEFAULT_DAY_START_HOUR,
+    weekStartDay: DEFAULT_WEEK_START_DAY,
+  };
 }
 
 export async function requireContext(): Promise<Ctx> {

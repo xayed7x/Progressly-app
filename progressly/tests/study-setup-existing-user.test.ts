@@ -18,7 +18,8 @@ const studyCommitment: Commitment = {
   category: 'Study',
 };
 const activeChallengeView = { state: 'active', commitments: [studyCommitment] };
-const categories = [{ name: 'Study' }, { name: 'Sleep' }, { name: 'Physics' }, { name: 'Chemistry' }];
+// The server only sends study categories (never Sleep, Work...), including the generic legacy "Study" one.
+const categories = [{ name: 'Study' }, { name: 'Physics' }, { name: 'Chemistry' }];
 
 describe('existing user without a study profile', () => {
   it('sees the "Set up your study profile" card on Home', () => {
@@ -41,7 +42,7 @@ describe('existing user without a study profile', () => {
   it('prefills Quick Setup from the active challenge and their own categories', () => {
     const p = studySetupPrefill(activeChallengeView, categories, '2026-12-20');
     expect(p.hours).toBe(5);
-    expect(p.subjects).toEqual(['Physics', 'Chemistry']); // built-in life categories are skipped
+    expect(p.subjects).toEqual(['Physics', 'Chemistry']); // the generic legacy "Study" category is not a subject
     expect(p.examDate).toBe('');
   });
 

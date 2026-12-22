@@ -1,7 +1,7 @@
 {
-  "name": "Progressly - Track Your 24 Hours & Achieve Your Goals",
+  "name": "Progressly - Study every day. Fill 100 squares.",
   "short_name": "Progressly",
-  "description": "Check your time and reach your goals. Progressly helps you track your 24 hours, plan better, and make progress toward your goals with AI-powered insights.",
+  "description": "Progressly helps students study every day: set a daily target, time your subjects, keep a 100-day streak and study with friends.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

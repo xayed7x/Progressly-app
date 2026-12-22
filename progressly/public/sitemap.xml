@@ -20,22 +20,6 @@
     <priority>0.9</priority>
   </url>
 
-  <!-- Features page - Important for SEO -->
-  <url>
-    <loc>https://progressly-app.vercel.app/features</loc>
-    <lastmod>2025-01-06</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-
-  <!-- Contact page - Standard priority -->
-  <url>
-    <loc>https://progressly-app.vercel.app/contact</loc>
-    <lastmod>2025-01-06</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-
   <!-- Add more URLs as your app grows:
   <url>
     <loc>https://progressly-app.vercel.app/about</loc>

@@ -6,51 +6,48 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useDashboard } from '@/hooks/useDashboard';
-import { updateStudyProfile, useBuddies } from '@/hooks/useStudy';
+import { updateStudyProfile } from '@/hooks/useStudy';
+import { apiFetch } from '@/lib/fetcher';
+import { DEFAULT_DAY_START_HOUR } from '@/lib/time/effective-date';
 import { SubjectPicker } from '../dashboard/_components/SubjectPicker';
 import { HoursStepper } from '../dashboard/_components/HoursStepper';
-import { BuddiesPanel } from '../dashboard/_components/BuddiesPanel';
-import { cn } from '@/lib/utils';
+import { Group, GroupTitle } from './ui';
 
-/**
- * "Study profile" (subjects, daily target, exam date, privacy switches) and "Study buddies".
- * Hidden until the study tables exist. Before a profile exists it offers the one-minute setup.
- */
+const HOURS = Array.from({ length: 13 }, (_, h) => h);
+const hourLabel = (h: number) => `${String(h).padStart(2, '0')}:00`;
+
+/** Settings > Study: subjects, daily target, exam date, and when a new study day starts. */
 export function StudySettings({ onSetupProfile }: { onSetupProfile: () => void }) {
   const { data, mutate } = useDashboard();
-  const { data: buddies, mutate: mutateBuddies } = useBuddies(!!data?.study);
   const { toast } = useToast();
   const profile = data?.study?.profile ?? null;
 
-  const [name, setName] = useState('');
   const [subjects, setSubjects] = useState<string[]>([]);
   const [hours, setHours] = useState(6);
   const [examDate, setExamDate] = useState('');
+  const [dayStart, setDayStart] = useState(DEFAULT_DAY_START_HOUR);
   const [saving, setSaving] = useState(false);
+  const savedDayStart = data?.day_start_hour ?? DEFAULT_DAY_START_HOUR;
 
   useEffect(() => {
     if (!profile) return;
-    setName(profile.display_name);
     setSubjects(profile.subjects);
     setHours(profile.daily_target_minutes > 0 ? profile.daily_target_minutes / 60 : 6);
     setExamDate(profile.exam_date ?? '');
   }, [profile]);
+  useEffect(() => setDayStart(savedDayStart), [savedDayStart]);
 
-  if (!data || !data.study_available) return null;
+  if (!data) return null;
 
   if (!profile) {
     return (
-      <section aria-labelledby="study-h" className="space-y-3">
-        <h2 id="study-h" className="px-1 text-sm font-semibold text-ink-muted">
-          Study profile
-        </h2>
+      <section aria-labelledby="study-h">
+        <GroupTitle id="study-h">Study</GroupTitle>
         <div className="space-y-3 rounded-2xl bg-surface p-4 shadow-[inset_0_0_0_1px_var(--line)]">
-          <p className="text-[15px] text-ink-muted">
-            Set your subjects, daily target and exam date. This also unlocks study buddies.
-          </p>
+          <p className="text-[15px] text-ink-muted">Pick your subjects, a daily target and an exam date. This also unlocks study buddies.</p>
           <Button onClick={onSetupProfile}>
             <GraduationCap aria-hidden="true" />
-            Set up your study profile (1 min)
+            Set up my study plan (1 min)
           </Button>
         </div>
       </section>
@@ -58,15 +55,18 @@ export function StudySettings({ onSetupProfile }: { onSetupProfile: () => void }
   }
 
   const dirty =
-    name.trim() !== profile.display_name ||
     hours * 60 !== profile.daily_target_minutes ||
     examDate !== (profile.exam_date ?? '') ||
-    subjects.join('|') !== profile.subjects.join('|');
+    subjects.join('|') !== profile.subjects.join('|') ||
+    dayStart !== savedDayStart;
 
   const save = async () => {
     setSaving(true);
     try {
-      await updateStudyProfile({ display_name: name.trim() || undefined, subjects, daily_hours: hours, exam_date: examDate || null });
+      await updateStudyProfile({ subjects, daily_hours: hours, exam_date: examDate || null });
+      if (dayStart !== savedDayStart) {
+        await apiFetch('/api/user/day-start', { method: 'POST', body: JSON.stringify({ hour: dayStart }) });
+      }
       await mutate();
       toast({ title: 'Saved', description: 'Your study settings were updated.' });
     } catch (e) {
@@ -76,98 +76,49 @@ export function StudySettings({ onSetupProfile }: { onSetupProfile: () => void }
     }
   };
 
-  const setFlag = async (patch: { show_live_status?: boolean; show_non_study?: boolean }) => {
-    try {
-      await updateStudyProfile(patch);
-      await mutate();
-    } catch (e) {
-      toast({ title: 'Could not change that', description: e instanceof Error ? e.message : 'Try again.', variant: 'destructive' });
-    }
-  };
-
   return (
-    <section aria-labelledby="study-h" className="space-y-3">
-      <h2 id="study-h" className="px-1 text-sm font-semibold text-ink-muted">
-        Study profile
-      </h2>
-      <div className="space-y-5 rounded-2xl bg-surface p-4 shadow-[inset_0_0_0_1px_var(--line)]">
-        <div>
-          <label htmlFor="study-name" className="mb-1.5 block text-sm font-semibold text-ink">
-            Name your buddies see
-          </label>
-          <Input id="study-name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+    <section aria-labelledby="study-h">
+      <GroupTitle id="study-h">Study</GroupTitle>
+      <Group className="divide-y-0">
+        <div className="space-y-5 p-4">
+          <div>
+            <p className="mb-1.5 text-sm font-semibold text-ink">Subjects</p>
+            <SubjectPicker value={subjects} onChange={setSubjects} tone="card" />
+          </div>
+          <div>
+            <p className="mb-1.5 text-sm font-semibold text-ink">Daily target</p>
+            <HoursStepper hours={hours} onChange={setHours} min={0} label="Daily study target" tone="card" />
+          </div>
+          <div>
+            <label htmlFor="study-exam" className="mb-1.5 block text-sm font-semibold text-ink">
+              Exam date <span className="font-normal text-ink-muted">(optional)</span>
+            </label>
+            <Input id="study-exam" type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} />
+          </div>
+          <div>
+            <label htmlFor="day-start" className="mb-1.5 block text-sm font-semibold text-ink">
+              New day starts at
+            </label>
+            <select
+              id="day-start"
+              value={dayStart}
+              onChange={(e) => setDayStart(Number(e.target.value))}
+              className="h-12 w-full rounded-xl bg-raised px-3 text-[15px] text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              {HOURS.map((h) => (
+                <option key={h} value={h}>
+                  {hourLabel(h)}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1.5 text-sm text-ink-muted">Study after midnight still counts for the day before, until this time.</p>
+          </div>
+          <Button className="w-full" onClick={save} disabled={!dirty || saving || subjects.length === 0}>
+            <Check aria-hidden="true" />
+            {saving ? 'Saving…' : 'Save'}
+          </Button>
         </div>
-        <div>
-          <p className="mb-1.5 text-sm font-semibold text-ink">Usual daily target</p>
-          <HoursStepper hours={hours} onChange={setHours} min={0} label="Daily study target" tone="card" />
-        </div>
-        <div>
-          <p className="mb-1.5 text-sm font-semibold text-ink">Subjects</p>
-          <SubjectPicker value={subjects} onChange={setSubjects} tone="card" />
-        </div>
-        <div>
-          <label htmlFor="study-exam" className="mb-1.5 block text-sm font-semibold text-ink">
-            Exam date <span className="font-normal text-ink-muted">(optional)</span>
-          </label>
-          <Input id="study-exam" type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} />
-        </div>
-        <Button className="w-full" onClick={save} disabled={!dirty || saving || subjects.length === 0}>
-          <Check aria-hidden="true" />
-          {saving ? 'Saving…' : 'Save'}
-        </Button>
-      </div>
-
-      <div className="divide-y divide-line overflow-hidden rounded-2xl bg-surface shadow-[inset_0_0_0_1px_var(--line)]">
-        <Switch
-          label="Show when I'm studying now"
-          hint="Buddies see a live dot and the subject name only."
-          checked={profile.show_live_status}
-          onChange={(v) => setFlag({ show_live_status: v })}
-        />
-        <Switch
-          label="Show other activities on the timer"
-          hint="Sleep, leisure and other life categories. Off keeps the timer to your subjects."
-          checked={profile.show_non_study}
-          onChange={(v) => setFlag({ show_non_study: v })}
-        />
-      </div>
-
-      <h2 id="buddies-h" className="px-1 pt-4 text-sm font-semibold text-ink-muted">
-        Study buddies
-      </h2>
-      <div className="rounded-2xl bg-surface p-4 shadow-[inset_0_0_0_1px_var(--line)]">
-        <BuddiesPanel
-          autoInvite={false}
-          showShareCard={false}
-          showPrivacy={false}
-          buddies={buddies}
-          showLiveStatus={profile.show_live_status}
-          displayName={profile.display_name.split(' ')[0]}
-          dayNumber={null}
-          studiedMinutes={0}
-          onChanged={() => Promise.all([mutate(), mutateBuddies()])}
-        />
-      </div>
+      </Group>
     </section>
-  );
-}
-
-export function Switch({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className="flex min-h-[64px] w-full items-center justify-between gap-4 px-4 py-3 text-left hover:bg-wash/[0.03]"
-    >
-      <span className="min-w-0">
-        <span className="block text-[15px] font-medium text-ink">{label}</span>
-        <span className="block text-sm text-ink-muted">{hint}</span>
-      </span>
-      <span className={cn('relative h-7 w-12 shrink-0 rounded-full transition-colors', checked ? 'bg-accent' : 'bg-wash/15')} aria-hidden="true">
-        <span className={cn('absolute top-1 h-5 w-5 rounded-full transition-all', checked ? 'left-6 bg-canvas' : 'left-1 bg-ink')} />
-      </span>
-    </button>
   );
 }

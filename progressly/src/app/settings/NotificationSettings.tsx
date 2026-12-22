@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Bell } from 'lucide-react';
 import useSWR from 'swr';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,7 +16,7 @@ import {
   type PushState,
 } from '@/lib/push/client';
 import type { PushPrefs } from '@/lib/push/rules';
-import { Switch } from './StudySettings';
+import { Group, GroupTitle, Switch } from './ui';
 
 interface PrefsResponse {
   prefs: PushPrefs;
@@ -107,9 +106,7 @@ export function NotificationSettings() {
 
   return (
     <section aria-labelledby="notif-h" className="space-y-3">
-      <h2 id="notif-h" className="px-1 text-sm font-semibold text-ink-muted">
-        Notifications
-      </h2>
+      <GroupTitle id="notif-h">Notifications</GroupTitle>
 
       {device === 'ios-install' && (
         <p className="rounded-2xl bg-surface p-4 text-[15px] text-ink shadow-[inset_0_0_0_1px_var(--line)]">
@@ -129,7 +126,7 @@ export function NotificationSettings() {
       )}
 
       {(device === 'on' || device === 'off') && (
-        <div className="divide-y divide-line overflow-hidden rounded-2xl bg-surface shadow-[inset_0_0_0_1px_var(--line)]">
+        <Group>
           <Switch
             label="Notifications on this device"
             hint={master ? 'On. Quiet hours: 11 PM to 7 AM. Max 3 a day.' : 'Turn on to get nudges and buddy updates.'}
@@ -161,20 +158,16 @@ export function NotificationSettings() {
                   className="w-32 bg-raised"
                 />
               </div>
-              <div className="px-4 py-3">
-                <Button variant="secondary" onClick={sendTest} disabled={busy}>
-                  <Bell aria-hidden="true" />
-                  Send test notification
-                </Button>
-              </div>
             </>
           )}
-        </div>
+        </Group>
       )}
 
       {diag && (
         <details className="rounded-2xl bg-surface p-4 text-sm shadow-[inset_0_0_0_1px_var(--line)]">
-          <summary className="cursor-pointer font-medium text-ink-muted">Diagnostics</summary>
+          <summary className="cursor-pointer font-medium text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            Troubleshoot
+          </summary>
           <dl className="mt-3 space-y-1 text-ink">
             <div className="flex justify-between gap-3"><dt className="text-ink-muted">Permission</dt><dd>{diag.permission}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-ink-muted">Service worker</dt><dd className="break-all text-right">{diag.workerUrl}</dd></div>

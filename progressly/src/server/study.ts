@@ -8,17 +8,14 @@ import { refreshMetrics } from './metrics';
 import { setActiveTimer } from './session';
 import { getEffectiveDate } from './effective-date';
 import { addDays, isValidDateStr } from '@/lib/time';
+import { isMissingStudySchema } from './study-errors';
 import { hoursToMinutes, normalizeSubjects, MAX_SUBJECTS } from '@/lib/study';
-import { defaultCategoryHexColors } from '@/lib/constants';
 import type { ChallengeView, StudyProfile, StudyState } from '@/lib/types';
 
 export const STUDY_PLAN_COMMITMENT_ID = 'study-target';
 export const DEFAULT_PLAN_DAYS = 100;
 
-/** Postgres/PostgREST codes meaning "migration 006 has not been applied yet". */
-export function isMissingStudySchema(error: { code?: string } | null | undefined): boolean {
-  return !!error && ['42P01', '42883', 'PGRST202', 'PGRST205'].includes(error.code ?? '');
-}
+export { isMissingStudySchema } from './study-errors';
 
 interface ProfileRow {
   display_name: string;
@@ -26,7 +23,6 @@ interface ProfileRow {
   daily_target_minutes: number;
   exam_date: string | null;
   show_live_status: boolean;
-  show_non_study: boolean;
 }
 
 function toProfile(row: ProfileRow): StudyProfile {
@@ -36,7 +32,6 @@ function toProfile(row: ProfileRow): StudyProfile {
     daily_target_minutes: row.daily_target_minutes ?? 0,
     exam_date: row.exam_date,
     show_live_status: row.show_live_status,
-    show_non_study: row.show_non_study,
   };
 }
 
@@ -50,7 +45,7 @@ export async function loadStudy(
   const [profileRes, targetsRes] = await Promise.all([
     ctx.supabase
       .from('study_profiles')
-      .select('display_name, subjects, daily_target_minutes, exam_date, show_live_status, show_non_study')
+      .select('display_name, subjects, daily_target_minutes, exam_date, show_live_status')
       .eq('user_id', ctx.userId)
       .maybeSingle(),
     ctx.supabase
@@ -98,15 +93,14 @@ export const quickSetupSchema = z.object({
 export const profileUpdateSchema = z.object({
   display_name: z.string().trim().min(1).max(40).optional(),
   show_live_status: z.boolean().optional(),
-  show_non_study: z.boolean().optional(),
   subjects: z.array(z.string()).max(MAX_SUBJECTS * 2).optional(),
   exam_date: z.string().refine(isValidDateStr, 'Invalid exam date.').nullable().optional(),
   daily_hours: z.number().min(0).max(24).optional(),
 });
 
-function paletteColor(name: string, index: number): string {
+function paletteColor(index: number): string {
   const PALETTE = ['#4ECDC4', '#45B7D1', '#FFA07A', '#BB8FCE', '#F7DC6F', '#52B788', '#FF8C94', '#85C1E2', '#F8B739'];
-  return defaultCategoryHexColors[name] ?? PALETTE[index % PALETTE.length];
+  return PALETTE[index % PALETTE.length];
 }
 
 async function ensureSubjectCategories(ctx: Ctx, subjects: string[]): Promise<void> {
@@ -114,7 +108,7 @@ async function ensureSubjectCategories(ctx: Ctx, subjects: string[]): Promise<vo
   let i = 0;
   for (const name of subjects) {
     if (!existing.has(name.toLowerCase())) {
-      await createCategory(ctx, { name, color: paletteColor(name, i) });
+      await createCategory(ctx, { name, color: paletteColor(i) });
     }
     i++;
   }
@@ -164,7 +158,7 @@ async function upsertProfile(ctx: Ctx, patch: Record<string, unknown>): Promise<
   const res = await ctx.supabase
     .from('study_profiles')
     .upsert({ user_id: ctx.userId, ...patch, updated_at: ctx.now.toISOString() }, { onConflict: 'user_id' })
-    .select('display_name, subjects, daily_target_minutes, exam_date, show_live_status, show_non_study')
+    .select('display_name, subjects, daily_target_minutes, exam_date, show_live_status')
     .single();
   if (isMissingStudySchema(res.error)) {
     throw new ApiError(503, 'Study setup needs a database update first. Please try again later.', 'study_unavailable');
@@ -237,7 +231,6 @@ export async function updateProfile(ctx: Ctx, input: unknown): Promise<StudyProf
   const patch: Record<string, unknown> = {};
   if (d.display_name !== undefined) patch.display_name = d.display_name;
   if (d.show_live_status !== undefined) patch.show_live_status = d.show_live_status;
-  if (d.show_non_study !== undefined) patch.show_non_study = d.show_non_study;
   if (d.exam_date !== undefined) patch.exam_date = d.exam_date;
   if (d.daily_hours !== undefined) patch.daily_target_minutes = hoursToMinutes(d.daily_hours);
   let subjects: string[] | undefined;

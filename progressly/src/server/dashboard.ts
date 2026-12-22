@@ -3,7 +3,7 @@ import type { Ctx } from './context';
 import { addDays, todayInTimeZone } from '@/lib/time';
 import { getEffectiveDate } from './effective-date';
 import { listActivitiesBetween, DASHBOARD_WINDOW_DAYS } from './activities';
-import { listCategories } from './categories';
+import { loadStudyScope } from './study-scope';
 import { getCurrentChallenge } from './challenges';
 import { computeChallengeStats, listMetrics } from './metrics';
 import { loadStudy } from './study';
@@ -16,8 +16,9 @@ export async function getDashboard(ctx: Ctx): Promise<DashboardPayload> {
   const today = todayInTimeZone(ctx.timeZone, ctx.now);
   const windowStart = addDays(today, -(DASHBOARD_WINDOW_DAYS - 1));
 
-  const activitiesP = listActivitiesBetween(ctx, windowStart, today);
-  const categoriesP = listCategories(ctx);
+  const scopeP = loadStudyScope(ctx);
+  const activitiesP = scopeP.then((scope) => listActivitiesBetween(ctx, windowStart, today, scope));
+  const categoriesP = scopeP.then((scope) => [...scope.categories.values()]);
   const { effectiveDate } = await getEffectiveDate(ctx);
 
   // Challenge (+ its metrics) and study state are independent of each other.
@@ -47,6 +48,7 @@ export async function getDashboard(ctx: Ctx): Promise<DashboardPayload> {
     timezone: ctx.timeZone,
     today,
     effective_date: effectiveDate,
+    day_start_hour: ctx.dayStartHour,
     window_start: windowStart,
     activities,
     categories,

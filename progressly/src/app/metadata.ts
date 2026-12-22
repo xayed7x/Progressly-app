@@ -3,24 +3,22 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   // Basic SEO Meta Tags
   title: {
-    default: "Progressly - Track Your 24 Hours & Achieve Your Goals",
+    default: "Progressly - Study every day. Fill 100 squares.",
     template: "%s | Progressly"
   },
-  description: "Progressly helps achievers track their 24 hours, plan better, and progress toward their goals. The AI-powered productivity app for time tracking, daily planning, and progress monitoring.",
+  description: "Progressly helps students study every day: set a daily target, time your subjects, keep a 100-day streak and study with friends.",
   keywords: [
-    "time tracking",
-    "daily planner", 
-    "productivity",
-    "progress tracking",
-    "PWA planner",
-    "activity log app",
+    "study tracker",
+    "study timer",
+    "study streak",
+    "exam preparation",
+    "study with friends",
     "progressly",
-    "goal tracking",
-    "time management",
-    "productivity tracker",
-    "daily activities",
-    "habit tracker"
+    "daily study target",
+    "student app",
+    "PWA"
   ],
+
   authors: [{ name: "Progressly Team" }],
   creator: "Progressly",
   publisher: "Progressly",
@@ -47,15 +45,15 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: "https://progressly-app.vercel.app",
-    title: "Progressly - Track Your 24 Hours & Achieve Your Goals",
-    description: "Check your time and reach your goals. Progressly helps you track your 24 hours, plan better, and make progress toward your goals with AI-powered insights.",
+    title: "Progressly - Study every day. Fill 100 squares.",
+    description: "Progressly helps students study every day: set a daily target, time your subjects, keep a 100-day streak and study with friends.",
     siteName: "Progressly",
     images: [
       {
         url: "/images/logo.png",
         width: 1200,
         height: 630,
-        alt: "Progressly - Track Your 24 Hours & Achieve Your Goals",
+        alt: "Progressly - Study every day. Fill 100 squares.",
       },
     ],
   },
@@ -63,8 +61,8 @@ export const metadata: Metadata = {
   // Twitter Card Tags
   twitter: {
     card: "summary_large_image",
-    title: "Progressly - Track Your 24 Hours & Achieve Your Goals",
-    description: "Check your time and reach your goals. Progressly helps you track your 24 hours, plan better, and make progress toward your goals with AI-powered insights.",
+    title: "Progressly - Study every day. Fill 100 squares.",
+    description: "Progressly helps students study every day: set a daily target, time your subjects, keep a 100-day streak and study with friends.",
     images: ["/images/logo.png"],
     creator: "@xayed007",
     site: "@xayed007",

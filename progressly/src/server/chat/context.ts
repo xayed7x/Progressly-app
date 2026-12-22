@@ -7,18 +7,15 @@ import { getEffectiveDate } from '../effective-date';
 import { getCurrentChallenge } from '../challenges';
 import { computeChallengeStats, listMetrics } from '../metrics';
 import { listActivitiesBetween } from '../activities';
-import { listGoals, listTargets } from '../goals-targets';
 
 /** Loads everything the coach may see and renders it as the DATA block. */
 export async function loadCoachContext(ctx: Ctx): Promise<string> {
   const { today, effectiveDate } = await getEffectiveDate(ctx);
   const from = addDays(effectiveDate, -(CONTEXT_SUMMARY_DAYS - 1));
 
-  const [challenge, activities, goals, targets] = await Promise.all([
+  const [challenge, activities] = await Promise.all([
     getCurrentChallenge(ctx, effectiveDate),
     listActivitiesBetween(ctx, from, effectiveDate),
-    listGoals(ctx),
-    listTargets(ctx),
   ]);
 
   const metrics = challenge ? await listMetrics(ctx, challenge.id) : [];
@@ -42,7 +39,5 @@ export async function loadCoachContext(ctx: Ctx): Promise<string> {
     stats,
     metrics,
     dailyTotals,
-    goals: goals.map((g) => g.content),
-    targets: targets.map((t) => ({ category_name: t.category_name, target_hours: Number(t.target_hours) })),
   });
 }

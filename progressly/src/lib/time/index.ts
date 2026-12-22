@@ -81,6 +81,16 @@ export function weekdayName(dateStr: string): string {
   return WEEKDAY_NAMES[weekdayIndex(dateStr)];
 }
 
+/** Default first day of the study week: Saturday (Saturday to Friday). */
+export const DEFAULT_WEEK_START_DAY = 6;
+
+/** The first day (YYYY-MM-DD) of the week that contains `dateStr`; `startDay` 0 = Sunday ... 6 = Saturday. */
+export function startOfWeek(dateStr: string, startDay: number = DEFAULT_WEEK_START_DAY): string {
+  const sd = ((Math.trunc(startDay) % 7) + 7) % 7;
+  const back = (weekdayIndex(dateStr) - sd + 7) % 7;
+  return addDays(dateStr, -back);
+}
+
 /** Every calendar date from `start` to `end` inclusive. */
 export function dateRange(start: string, end: string): string[] {
   const out: string[] = [];

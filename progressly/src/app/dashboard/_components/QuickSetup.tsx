@@ -19,7 +19,6 @@ interface QuickSetupProps {
   displayName: string;
   /** Called after the plan exists; the parent refreshes its data. */
   onDone: (challenge: ChallengeView | null) => Promise<void> | void;
-  onAdvanced: () => void;
   /** Starting values (existing users: taken from their current plan). */
   initial?: SetupPrefill;
   /**
@@ -46,7 +45,7 @@ const COPY = {
 } as const;
 
 /** One screen: how long, until when, which subjects. The 100-day sprint is created behind the scenes. */
-export function QuickSetup({ open, onOpenChange, displayName, onDone, onAdvanced, initial, mode = 'default', firstRun = false, welcome = null }: QuickSetupProps) {
+export function QuickSetup({ open, onOpenChange, displayName, onDone, initial, mode = 'default', firstRun = false, welcome = null }: QuickSetupProps) {
   const start = initial ?? BLANK;
   const [hours, setHours] = useState(start.hours);
   const [examDate, setExamDate] = useState(start.examDate);
@@ -138,15 +137,6 @@ export function QuickSetup({ open, onOpenChange, displayName, onDone, onAdvanced
           <Button size="lg" className="w-full" onClick={submit} disabled={saving || subjects.length === 0}>
             {saving ? copy.busy : copy.cta}
           </Button>
-          {!firstRun && (
-            <button
-              type="button"
-              onClick={onAdvanced}
-              className="flex min-h-[44px] w-full items-center justify-center text-sm font-semibold text-ink-muted hover:text-ink"
-            >
-              Advanced setup
-            </button>
-          )}
         </div>
       </div>
     </BottomSheet>

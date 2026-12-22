@@ -13,7 +13,6 @@ import { summarizeByCategory, totalMinutes } from '@/lib/day-summary';
 import { formatClockTime, formatMinutes, clampPct } from '@/lib/format';
 import { studiedMinutes } from '@/lib/study';
 import { durationMinutes } from '@/lib/time';
-import { defaultCategoryHexColors } from '@/lib/constants';
 import type { ActivityDto, DailyChallengeMetrics } from '@/lib/types';
 
 interface DaySummarySheetProps {
@@ -99,7 +98,7 @@ export function DaySummarySheet({
                     <span className="flex items-center gap-2 font-medium text-ink">
                       <span
                         className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: defaultCategoryHexColors[c.name] || c.color }}
+                        style={{ backgroundColor: c.color }}
                         aria-hidden="true"
                       />
                       {c.name}

@@ -20,6 +20,11 @@ ALTER TABLE public.user_settings
   ADD COLUMN IF NOT EXISTS day_start_hour smallint NOT NULL DEFAULT 4
   CHECK (day_start_hour BETWEEN 0 AND 12);
 
+-- First day of the study/leaderboard week: 0 = Sunday ... 6 = Saturday (default Saturday: Sat-Fri week).
+ALTER TABLE public.user_settings
+  ADD COLUMN IF NOT EXISTS week_start_day smallint NOT NULL DEFAULT 6
+  CHECK (week_start_day BETWEEN 0 AND 6);
+
 CREATE OR REPLACE FUNCTION public.cron_push_candidates(p_secret text)
 RETURNS TABLE (
   uid uuid, ep text, p256dh_key text, auth_key text, tz text,
@@ -53,7 +58,7 @@ BEGIN
              sb.base_day,
              CASE WHEN sb.eff IS NOT NULL AND sb.ended_at IS NOT NULL
                        AND sb.ended_at > (now() AT TIME ZONE 'UTC') - interval '48 hours'
-                       AND sb.eff <= sb.local_date
+                       AND sb.eff <= sb.local_date + 1
                   THEN sb.eff END
            ) AS day
       FROM subs sb

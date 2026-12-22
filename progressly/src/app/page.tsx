@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase-client";
 import AuthCard from "./_components/AuthCard";
@@ -57,10 +56,7 @@ export default function HomePage() {
         </div>
       </div>
 
-      <footer className="flex justify-center gap-6 text-sm text-ink-muted">
-        <Link href="/features" className="inline-flex min-h-[44px] items-center hover:text-ink">Features</Link>
-        <Link href="/contact" className="inline-flex min-h-[44px] items-center hover:text-ink">Contact</Link>
-      </footer>
+
     </main>
   );
 }

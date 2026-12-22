@@ -32,5 +32,3 @@ next-env.d.ts
 
 # PWA related files that are generated
 
-# clerk configuration (can include secrets)
-/.clerk/

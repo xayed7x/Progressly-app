@@ -68,6 +68,8 @@ export function fakeCtx(supabase: FakeSupabase, overrides: Partial<Ctx> = {}): C
     supabase: supabase as unknown as Ctx['supabase'],
     userId: 'user-1',
     timeZone: 'Asia/Dhaka',
+    dayStartHour: 4,
+    weekStartDay: 6,
     now: new Date('2026-12-20T10:00:00Z'),
     ...overrides,
   };

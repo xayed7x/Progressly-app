@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
@@ -8,415 +8,309 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatNumber } from "@/components/ui/stat-number";
-import { ProgressBar } from "@/components/ui/progress-bar";
-import { ProgressRing } from "@/components/ui/progress-ring";
-import { Target, TrendingUp, History, Trophy, CheckCircle2, Circle, Flame, LineChart as LineChartIcon } from "lucide-react";
-import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar,
-} from "recharts";
-import { getAnalyticsOverview, getTrendsData, getComparisonData, getDailyHistory } from "./actions";
-import { useDashboard } from "@/hooks/useDashboard";
-import { summarizeByCategory } from "@/lib/day-summary";
-import { clampPct, formatMinutes } from "@/lib/format";
-import { DailySummaryChart } from "@/app/dashboard/_components/DailySummaryChart";
-import { HeatmapCalendar } from "@/app/dashboard/_components/HeatmapCalendar";
-import type { PieChartData } from "@/lib/types";
+import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { BookOpen } from "lucide-react";
+import { getStudyAnalytics } from "./actions";
+import { formatMinutes } from "@/lib/format";
+import { weekdayIndex } from "@/lib/time";
+import type { StudyAnalytics } from "@/server/analytics";
+import { cn } from "@/lib/utils";
 
-interface OverviewData {
-  todayTotal: number;
-  weekTotal: number;
-  monthTotal: number;
-  dailyAverage: number;
-  topCategories: { name: string; duration: number }[];
-  challengeProgress: { name: string; dayNumber: number; totalDays: number; percentComplete: number } | null;
-  activityCount: { today: number; week: number; month: number };
-}
-
-interface TrendData {
-  date: string;
-  total: number;
-  [key: string]: string | number;
-}
-
-interface ComparisonData {
-  category: string;
-  color: string;
-  target: number;
-  actual: number;
-  percentage: number;
-  difference: number;
-}
-
-interface DailyHistoryData {
-  date: string;
-  dayNumber: number;
-  overallCompletion: number;
-  hasActivity: boolean;
-  commitmentDetails: Array<{
-    habit: string;
-    target: number | string;
-    achieved: number;
-    unit: string;
-    isComplete: boolean;
-  }>;
-}
-
-interface ChallengeInfo {
-  name: string;
-  totalDays: number;
-  startDate: string;
-  endDate: string;
-}
-
-
-// Chart palette: theme tokens (CSS variables), so charts follow light/dark.
+// Chart colours are theme tokens (CSS variables), so charts follow light and dark.
 const ACCENT = "rgb(var(--accent))";
 const AXIS = "rgb(var(--ink-muted))";
-const GRID = "rgb(var(--wash) / 0.08)";
-const TOOLTIP_STYLE = { background: "rgb(var(--overlay))", border: "none", borderRadius: 12, color: "rgb(var(--ink))" } as const;
-
-const formatDuration = formatMinutes;
+const GRID = "rgb(var(--wash) / 0.1)";
+const TARGET = "rgb(var(--streak))";
+const TOOLTIP_STYLE = {
+  background: "rgb(var(--overlay))",
+  border: "1px solid rgb(var(--wash) / 0.12)",
+  borderRadius: 12,
+  color: "rgb(var(--ink))",
+} as const;
 
 const CARD = "rounded-3xl bg-surface p-5 shadow-[inset_0_0_0_1px_var(--line)]";
+const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function SectionSkeleton() {
-  return (
-    <div className="space-y-4" aria-busy="true" aria-label="Loading analytics">
-      <div className="grid grid-cols-2 gap-3">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-[92px] rounded-2xl" />
-        ))}
-      </div>
-      <Skeleton className="h-44 rounded-3xl" />
-      <Skeleton className="h-56 rounded-3xl" />
-    </div>
-  );
-}
+const dayShort = (date: string) => DAY_SHORT[weekdayIndex(date)];
+const monthOf = (date: string) => MONTH_SHORT[Number(date.slice(5, 7)) - 1];
+const hoursOf = (minutes: number) => Math.round((minutes / 60) * 10) / 10;
 
 export default function AnalyticsPage() {
-  const [activeTab, setActiveTab] = useState("overview");
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [overview, setOverview] = useState<OverviewData | null>(null);
-  const [trends, setTrends] = useState<TrendData[]>([]);
-  const [comparison, setComparison] = useState<ComparisonData[]>([]);
-  const [dailyHistory, setDailyHistory] = useState<DailyHistoryData[]>([]);
-  const [challengeInfo, setChallengeInfo] = useState<ChallengeInfo | null>(null);
-
-  // Home's data (SWR cache): challenge, streaks and today's per-subject breakdown.
-  const { data: home } = useDashboard();
+  const [data, setData] = useState<StudyAnalytics | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
 
   useEffect(() => {
-    const loadData = async () => {
-      setIsLoading(true);
+    let cancelled = false;
+    (async () => {
       try {
-        const [overviewRes, trendsRes, comparisonRes, historyRes] = await Promise.all([
-          getAnalyticsOverview(),
-          getTrendsData(30),
-          getComparisonData(),
-          getDailyHistory(),
-        ]);
-        if (overviewRes.success && overviewRes.data) setOverview(overviewRes.data);
-        if (trendsRes.success && trendsRes.data) setTrends(trendsRes.data);
-        if (comparisonRes.success && comparisonRes.data) setComparison(comparisonRes.data);
-        if (historyRes.success && historyRes.data) {
-          setDailyHistory(historyRes.data);
-          if (historyRes.challenge) setChallengeInfo(historyRes.challenge);
-        }
-        if (!overviewRes.success) setLoadFailed(true);
-      } catch (error) {
-        console.error("Error loading analytics:", error);
-        setLoadFailed(true);
-      } finally {
-        setIsLoading(false);
+        const res = await getStudyAnalytics();
+        if (cancelled) return;
+        if (res.success) {
+          setData(res.data);
+          setState("ready");
+        } else setState("failed");
+      } catch {
+        if (!cancelled) setState("failed");
       }
+    })();
+    return () => {
+      cancelled = true;
     };
-    loadData();
   }, []);
 
-  const todayBreakdown = useMemo((): PieChartData[] => {
-    if (!home) return [];
-    return summarizeByCategory(home.activities.filter((a) => a.effective_date === home.effective_date)).map((c) => ({
-      id: c.id, name: c.name, color: c.color, duration: c.duration,
-    }));
-  }, [home]);
-
-  const challenge = home?.challenge && home.challenge.state === "active" ? home.challenge : null;
-  const stats = home?.stats ?? null;
-  const topMax = Math.max(1, ...(overview?.topCategories.map((c) => c.duration) ?? [1]));
-
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 pb-8 pt-6 md:px-8 md:pt-10">
+    <div className="mx-auto w-full max-w-2xl px-4 pb-10 pt-6 md:px-6 md:pt-10">
       <header className="mb-5">
         <h1 className="text-[28px] font-extrabold leading-tight tracking-tight text-ink">Analytics</h1>
         <p className="mt-1 text-sm text-ink-muted">How your study time adds up.</p>
       </header>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-4" aria-label="Analytics sections">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="history">History</TabsTrigger>
-          <TabsTrigger value="trends">Trends</TabsTrigger>
-          <TabsTrigger value="comparison">Targets</TabsTrigger>
+      <Tabs defaultValue="week">
+        <TabsList className="grid w-full grid-cols-3" aria-label="Analytics sections">
+          <TabsTrigger value="week">This week</TabsTrigger>
+          <TabsTrigger value="subjects">Subjects</TabsTrigger>
+          <TabsTrigger value="streak">Streak</TabsTrigger>
         </TabsList>
 
-        {/* ==================== OVERVIEW ==================== */}
-        <TabsContent value="overview" className="space-y-4">
-          {isLoading ? (
-            <SectionSkeleton />
-          ) : loadFailed && !overview ? (
-            <Card className="rounded-3xl">
-              <EmptyState
-                title="Couldn't load your analytics"
-                description="Check your connection and try again."
-                action={<Button onClick={() => window.location.reload()}>Reload</Button>}
-              />
-            </Card>
-          ) : (
-            <>
-              <div className="grid grid-cols-2 gap-3">
-                {[
-                  { label: "Today", value: formatDuration(overview?.todayTotal || 0), sub: `${overview?.activityCount.today || 0} sessions`, accent: true },
-                  { label: "This week", value: formatDuration(overview?.weekTotal || 0), sub: `${overview?.activityCount.week || 0} sessions` },
-                  { label: "This month", value: formatDuration(overview?.monthTotal || 0), sub: `${overview?.activityCount.month || 0} sessions` },
-                  { label: "Daily average", value: formatDuration(Math.round(overview?.dailyAverage || 0)), sub: "per active day" },
-                ].map((m) => (
-                  <Card key={m.label} className="p-4">
-                    <p className="text-sm text-ink-muted">{m.label}</p>
-                    <StatNumber size="md" value={m.value} accent={m.accent} className="mt-1" />
-                    <p className="mt-1 text-xs text-ink-muted">{m.sub}</p>
-                  </Card>
-                ))}
-              </div>
-
-              {/* Challenge: progress rings + quick stats (moved off Home) */}
-              {challenge ? (
-                <section className={CARD} aria-labelledby="sprint-heading">
-                  <div className="flex items-baseline justify-between">
-                    <h2 id="sprint-heading" className="text-lg font-bold text-ink">{challenge.name}</h2>
-                    <p className="tnum text-sm text-ink-muted">
-                      Day <span className="font-bold text-accent-text">{challenge.progress.dayNumber}</span> of {challenge.duration_days}
-                    </p>
-                  </div>
-                  <ProgressBar className="mt-3" value={challenge.progress.percentComplete} label="Sprint progress" />
-                  <div className="mt-5 grid grid-cols-2 gap-4">
-                    <div className="flex flex-col items-center gap-2">
-                      <ProgressRing value={stats?.cumulative_consistency_rate ?? 0} size={92} stroke={9} label="Consistency">
-                        <span className="tnum text-lg font-extrabold">{clampPct(stats?.cumulative_consistency_rate)}%</span>
-                      </ProgressRing>
-                      <span className="text-sm text-ink-muted">Consistency</span>
-                    </div>
-                    <div className="flex flex-col items-center gap-2">
-                      <ProgressRing value={stats?.cumulative_diligence_rate ?? 0} size={92} stroke={9} arcClassName="stroke-ink-muted" label="Diligence">
-                        <span className="tnum text-lg font-extrabold">{clampPct(stats?.cumulative_diligence_rate)}%</span>
-                      </ProgressRing>
-                      <span className="text-sm text-ink-muted">Diligence</span>
-                    </div>
-                  </div>
-                  <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-line pt-4">
-                    <div><dt className="flex items-center gap-1 text-xs text-ink-muted"><Flame className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />Streak</dt><dd className="tnum mt-1 text-xl font-extrabold">{stats?.current_streak ?? 0}<span className="ml-0.5 text-sm font-semibold text-ink-muted">d</span></dd></div>
-                    <div><dt className="text-xs text-ink-muted">Best streak</dt><dd className="tnum mt-1 text-xl font-extrabold">{stats?.longest_streak ?? 0}<span className="ml-0.5 text-sm font-semibold text-ink-muted">d</span></dd></div>
-                    <div><dt className="text-xs text-ink-muted">Days left</dt><dd className="tnum mt-1 text-xl font-extrabold">{challenge.progress.daysRemaining}</dd></div>
-                  </dl>
-                </section>
-              ) : (
-                <Card className="rounded-3xl">
-                  <EmptyState
-                    icon={<Trophy aria-hidden="true" />}
-                    title="No 100-day sprint running"
-                    description="Start one to see consistency, streaks and your daily plan here."
-                    action={<Button asChild><Link href="/dashboard">Start a sprint</Link></Button>}
-                  />
-                </Card>
-              )}
-
-              <DailySummaryChart data={todayBreakdown} />
-
-              <section className={CARD} aria-labelledby="top-heading">
-                <h2 id="top-heading" className="mb-4 text-lg font-bold text-ink">Top subjects this week</h2>
-                {overview && overview.topCategories.length > 0 ? (
-                  <ul className="space-y-4">
-                    {overview.topCategories.map((cat, idx) => (
-                      <li key={cat.name}>
-                        <div className="mb-1.5 flex items-center justify-between text-sm">
-                          <span className="font-medium text-ink">{cat.name}</span>
-                          <span className="tnum text-ink-muted">{formatDuration(cat.duration)}</span>
-                        </div>
-                        <ProgressBar value={(cat.duration / topMax) * 100} barClassName={idx === 0 ? "bg-accent" : "bg-wash/35"} label={cat.name} />
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <EmptyState
-                    title="Nothing tracked this week"
-                    description="Time you log on Home will rank here."
-                    action={<Button variant="secondary" asChild><Link href="/dashboard">Start studying</Link></Button>}
-                  />
-                )}
-              </section>
-            </>
-          )}
-        </TabsContent>
-
-        {/* ==================== TRENDS ==================== */}
-        <TabsContent value="trends" className="space-y-4">
-          {isLoading ? (
-            <div className="space-y-4" aria-busy="true"><Skeleton className="h-[360px] rounded-3xl" /><Skeleton className="h-[260px] rounded-3xl" /></div>
-          ) : (
-            <>
-              <section className={CARD} aria-labelledby="trend-heading">
-                <h2 id="trend-heading" className="text-lg font-bold text-ink">Last 30 days</h2>
-                <p className="mb-4 text-sm text-ink-muted">Hours tracked per day</p>
-                {trends.length > 0 ? (
-                  <div className="h-[260px] w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={trends} margin={{ left: -16, right: 8, top: 8 }}>
-                        <CartesianGrid stroke={GRID} vertical={false} />
-                        <XAxis dataKey="date" stroke="none" tick={{ fill: AXIS, fontSize: 11 }} minTickGap={24}
-                          tickFormatter={(v) => { const d = new Date(v); return `${d.getMonth() + 1}/${d.getDate()}`; }} />
-                        <YAxis stroke="none" tick={{ fill: AXIS, fontSize: 11 }} tickFormatter={(v) => `${Math.round(v / 60)}h`} />
-                        <Tooltip contentStyle={TOOLTIP_STYLE} labelStyle={{ color: "rgb(var(--ink))" }} itemStyle={{ color: ACCENT }}
-                          formatter={(v) => [formatDuration(v as number), "Total"]} labelFormatter={(l) => new Date(l).toLocaleDateString()} />
-                        <Line type="monotone" dataKey="total" stroke={ACCENT} strokeWidth={2.5} dot={false} activeDot={{ r: 5, fill: ACCENT }} />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                ) : (
-                  <EmptyState icon={<LineChartIcon aria-hidden="true" />} title="No trend yet" description="After a few days of tracking, your 30-day line appears here." action={<Button variant="secondary" asChild><Link href="/dashboard">Start studying</Link></Button>} />
-                )}
-              </section>
-
-              <section className={CARD} aria-labelledby="week-heading">
-                <h2 id="week-heading" className="mb-4 text-lg font-bold text-ink">Last 7 days</h2>
-                {trends.length >= 7 ? (
-                  <div className="h-[200px] w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={trends.slice(-7)} margin={{ left: -16, right: 8, top: 8 }}>
-                        <CartesianGrid stroke={GRID} vertical={false} />
-                        <XAxis dataKey="date" stroke="none" tick={{ fill: AXIS, fontSize: 11 }} tickFormatter={(v) => ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][new Date(v).getDay()]} />
-                        <YAxis stroke="none" tick={{ fill: AXIS, fontSize: 11 }} tickFormatter={(v) => `${Math.round(v / 60)}h`} />
-                        <Tooltip cursor={{ fill: "rgb(var(--wash) / 0.05)" }} contentStyle={TOOLTIP_STYLE} itemStyle={{ color: ACCENT }} formatter={(v) => [formatDuration(v as number), "Total"]} />
-                        <Bar dataKey="total" fill={ACCENT} radius={[6, 6, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                ) : (
-                  <EmptyState title="Needs a full week" description={`You have ${trends.length} of 7 days tracked. Keep logging and this chart fills in.`} />
-                )}
-              </section>
-            </>
-          )}
-        </TabsContent>
-
-        {/* ==================== HISTORY ==================== */}
-        <TabsContent value="history" className="space-y-4">
-          {isLoading ? (
-            <div className="space-y-3" aria-busy="true"><Skeleton className="h-24 rounded-3xl" /><Skeleton className="h-32 rounded-2xl" /><Skeleton className="h-32 rounded-2xl" /></div>
-          ) : (
-            <>
-              {challenge && (
-                <section className={CARD} aria-labelledby="cal-heading">
-                  <h2 id="cal-heading" className="mb-4 text-lg font-bold text-ink">Challenge calendar</h2>
-                  <HeatmapCalendar challengeId={challenge.id} startDate={challenge.start_date} endDate={challenge.end_date} currentDay={challenge.progress.dayNumber} today={home?.today ?? challenge.start_date} />
-                </section>
-              )}
-
-              {challengeInfo && dailyHistory.length > 0 && (
-                <Card className="flex items-center justify-between p-5">
-                  <div>
-                    <p className="font-bold text-ink">{challengeInfo.name}</p>
-                    <p className="text-sm text-ink-muted">Days at 70% or more</p>
-                  </div>
-                  <StatNumber size="lg" accent unit="%" value={Math.round((dailyHistory.filter((d) => d.overallCompletion >= 70).length / dailyHistory.length) * 100)} />
-                </Card>
-              )}
-
-              {dailyHistory.length > 0 ? (
-                <ul className="space-y-3">
-                  {dailyHistory.map((day) => {
-                    const pct = clampPct(day.overallCompletion);
-                    return (
-                      <li key={day.date}>
-                        <Card className="p-4">
-                          <div className="mb-3 flex items-center justify-between">
-                            <div>
-                              <p className="font-semibold text-ink">{new Date(day.date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</p>
-                              <p className="text-xs text-ink-muted">Day {day.dayNumber}</p>
-                            </div>
-                            <p className={`tnum text-2xl font-extrabold ${pct >= 70 ? "text-accent-text" : "text-ink-muted"}`}>{pct}%</p>
-                          </div>
-                          <ProgressBar value={pct} barClassName={pct >= 100 ? "bg-success" : pct >= 70 ? "bg-accent" : "bg-wash/35"} label={`Day ${day.dayNumber} completion`} />
-                          {day.commitmentDetails.length > 0 && (
-                            <ul className="mt-3 space-y-1.5">
-                              {day.commitmentDetails.map((c, idx) => (
-                                <li key={idx} className="flex items-center justify-between text-sm">
-                                  <span className="flex items-center gap-2 text-ink">
-                                    {c.isComplete ? <CheckCircle2 className="h-4 w-4 text-success" aria-label="Done" /> : <Circle className="h-4 w-4 text-ink-muted" aria-label="Not done" />}
-                                    {c.habit}
-                                  </span>
-                                  <span className="tnum text-ink-muted">{c.achieved} / {c.target} {c.unit}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </Card>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <Card className="rounded-3xl">
-                  <EmptyState
-                    icon={<History aria-hidden="true" />}
-                    title="No days to look back on yet"
-                    description="Start a 100-day sprint and each day's result is kept here."
-                    action={<Button asChild><Link href="/dashboard">Go to Home</Link></Button>}
-                  />
-                </Card>
-              )}
-            </>
-          )}
-        </TabsContent>
-
-        {/* ==================== TARGETS ==================== */}
-        <TabsContent value="comparison" className="space-y-4">
-          {isLoading ? (
-            <Skeleton className="h-72 rounded-3xl" />
-          ) : (
-            <section className={CARD} aria-labelledby="target-heading">
-              <h2 id="target-heading" className="text-lg font-bold text-ink">Target vs actual</h2>
-              <p className="mb-4 text-sm text-ink-muted">This week's daily average against your targets</p>
-              {comparison.length > 0 ? (
-                <ul className="space-y-5">
-                  {comparison.map((item) => {
-                    const pct = clampPct(item.percentage);
-                    return (
-                      <li key={item.category}>
-                        <div className="mb-1.5 flex items-center justify-between">
-                          <span className="font-medium text-ink">{item.category}</span>
-                          <span className={`tnum text-sm font-bold ${pct >= 100 ? "text-success" : "text-ink"}`}>{pct}%</span>
-                        </div>
-                        <ProgressBar value={pct} barClassName={pct >= 100 ? "bg-success" : "bg-accent"} label={item.category} />
-                        <div className="tnum mt-1.5 flex justify-between text-xs text-ink-muted">
-                          <span>Actual {item.actual}h/day</span>
-                          <span>Target {item.target}h/day</span>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <EmptyState
-                  icon={<Target aria-hidden="true" />}
-                  title="No daily targets yet"
-                  description="Set how long you want to study each day and you'll see how close you get."
-                  action={<Button asChild><Link href="/settings#targets">Set daily targets</Link></Button>}
-                />
-              )}
-            </section>
-          )}
-        </TabsContent>
+        {state === "loading" && (
+          <div className="mt-4 space-y-4" aria-busy="true" aria-label="Loading analytics">
+            <div className="grid grid-cols-2 gap-3">
+              <Skeleton className="h-[92px] rounded-2xl" />
+              <Skeleton className="h-[92px] rounded-2xl" />
+            </div>
+            <Skeleton className="h-64 rounded-3xl" />
+          </div>
+        )}
+        {state === "failed" && (
+          <Card className="mt-4 rounded-3xl">
+            <EmptyState
+              title="Couldn't load your analytics"
+              description="Check your connection and try again."
+              action={<Button onClick={() => window.location.reload()}>Reload</Button>}
+            />
+          </Card>
+        )}
+        {state === "ready" && data && (
+          <>
+            <TabsContent value="week" className="space-y-4">
+              <WeekTab data={data} />
+            </TabsContent>
+            <TabsContent value="subjects" className="space-y-4">
+              <SubjectsTab data={data} />
+            </TabsContent>
+            <TabsContent value="streak" className="space-y-4">
+              <StreakTab data={data} />
+            </TabsContent>
+          </>
+        )}
       </Tabs>
     </div>
+  );
+}
+
+function StartStudying({ title, description }: { title: string; description: string }) {
+  return (
+    <EmptyState
+      icon={<BookOpen aria-hidden="true" />}
+      title={title}
+      description={description}
+      action={
+        <Button asChild>
+          <Link href="/dashboard">Start studying</Link>
+        </Button>
+      }
+    />
+  );
+}
+
+// ------------------------------------------------------------------ This week
+function WeekTab({ data }: { data: StudyAnalytics }) {
+  const target = Math.max(0, ...data.week.map((d) => d.target));
+  const rows = useMemo(
+    () => data.week.map((d) => ({ ...d, label: dayShort(d.date), hours: hoursOf(d.minutes), future: d.date > data.today })),
+    [data]
+  );
+  if (data.weekTotal === 0) {
+    return (
+      <Card className="rounded-3xl">
+        <StartStudying title="Nothing studied this week yet" description="Your daily bars and best day show up after your first session." />
+      </Card>
+    );
+  }
+  const targetHours = hoursOf(target);
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3">
+        <Card className="p-4">
+          <p className="text-sm text-ink-muted">Total this week</p>
+          <StatNumber size="md" value={formatMinutes(data.weekTotal)} accent className="mt-1" />
+        </Card>
+        <Card className="p-4">
+          <p className="text-sm text-ink-muted">Best day</p>
+          <StatNumber size="md" value={data.bestDay ? formatMinutes(data.bestDay.minutes) : "-"} className="mt-1" />
+          <p className="mt-1 text-xs text-ink-muted">{data.bestDay ? dayShort(data.bestDay.date) : ""}</p>
+        </Card>
+      </div>
+      <section className={CARD} aria-labelledby="week-chart">
+        <div className="mb-3 flex items-baseline justify-between gap-2">
+          <h2 id="week-chart" className="text-lg font-bold text-ink">Hours per day</h2>
+          {target > 0 && (
+            <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
+              <span className="h-0.5 w-4 rounded" style={{ background: TARGET }} aria-hidden="true" />
+              Target {formatMinutes(target)}
+            </span>
+          )}
+        </div>
+        <div className="h-56 w-full" role="img" aria-label={`Study hours per day this week. Total ${formatMinutes(data.weekTotal)}.`}>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={rows} margin={{ top: 8, right: 4, left: -16, bottom: 0 }}>
+              <CartesianGrid stroke={GRID} vertical={false} />
+              <XAxis dataKey="label" stroke={AXIS} tickLine={false} axisLine={false} fontSize={12} />
+              <YAxis stroke={AXIS} tickLine={false} axisLine={false} fontSize={12} allowDecimals={false} domain={[0, (max: number) => Math.max(Math.ceil(max), Math.ceil(targetHours))]} unit="h" />
+              <Tooltip
+                cursor={{ fill: "rgb(var(--wash) / 0.06)" }}
+                contentStyle={TOOLTIP_STYLE}
+                labelStyle={{ color: "rgb(var(--ink-muted))" }}
+                formatter={(v) => [formatMinutes(Math.round(Number(v) * 60)), "Studied"]}
+              />
+              {target > 0 && <ReferenceLine y={targetHours} stroke={TARGET} strokeDasharray="5 4" strokeWidth={2} />}
+              <Bar dataKey="hours" fill={ACCENT} radius={[6, 6, 0, 0]} maxBarSize={36} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ Subjects
+function SubjectsTab({ data }: { data: StudyAnalytics }) {
+  const max = Math.max(1, ...data.subjects.flatMap((s) => [s.thisWeek, s.lastWeek]));
+  if (data.subjects.length === 0) {
+    return (
+      <Card className="rounded-3xl">
+        <StartStudying title="No subjects yet" description="Time per subject, this week against last week, appears after you study." />
+      </Card>
+    );
+  }
+  return (
+    <section className={CARD} aria-labelledby="subjects-chart">
+      <div className="mb-4 flex items-baseline justify-between gap-2">
+        <h2 id="subjects-chart" className="text-lg font-bold text-ink">Time per subject</h2>
+        <span className="inline-flex items-center gap-3 text-xs text-ink-muted">
+          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-accent" aria-hidden="true" />This week</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-wash/30" aria-hidden="true" />Last week</span>
+        </span>
+      </div>
+      <ul className="space-y-5">
+        {data.subjects.map((s) => (
+          <li key={s.name}>
+            <p className="mb-1.5 truncate text-sm font-semibold text-ink">{s.name}</p>
+            <Bar2 label="This week" minutes={s.thisWeek} max={max} className="bg-accent" />
+            <Bar2 label="Last week" minutes={s.lastWeek} max={max} className="bg-wash/30" />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Bar2({ label, minutes, max, className }: { label: string; minutes: number; max: number; className: string }) {
+  return (
+    <div className="mt-1.5 flex items-center gap-3">
+      <div
+        className="h-2.5 flex-1 overflow-hidden rounded-full bg-wash/[0.06]"
+        role="img"
+        aria-label={`${label}: ${formatMinutes(minutes)}`}
+      >
+        <div className={cn("h-full rounded-full", className)} style={{ width: `${Math.max(minutes > 0 ? 2 : 0, (minutes / max) * 100)}%` }} />
+      </div>
+      <span className="tnum w-14 shrink-0 text-right text-xs text-ink-muted">{minutes > 0 ? formatMinutes(minutes) : "0m"}</span>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ Streak
+function cellClass(c: { minutes: number; target: number }): string {
+  if (c.minutes <= 0) return "bg-wash/[0.07]";
+  if (c.target > 0 && c.minutes >= c.target) return "bg-accent";
+  if (c.target > 0 && c.minutes >= c.target * 0.5) return "bg-accent/60";
+  return "bg-accent/30";
+}
+
+function StreakTab({ data }: { data: StudyAnalytics }) {
+  // A 7-row grid, one column per week (Saturday-first like the rest of the app), months labelled on top.
+  const cols = useMemo(() => {
+    const first = data.streak[0]?.date;
+    if (!first) return [] as { month: string | null; cells: (StudyAnalytics["streak"][number] | null)[] }[];
+    const offset = (weekdayIndex(first) - weekdayIndex(data.weekStart) + 7) % 7;
+    const padded: (StudyAnalytics["streak"][number] | null)[] = [...Array(offset).fill(null), ...data.streak];
+    const out: { month: string | null; cells: (StudyAnalytics["streak"][number] | null)[] }[] = [];
+    let lastMonth = "";
+    for (let i = 0; i < padded.length; i += 7) {
+      const cells = padded.slice(i, i + 7);
+      const firstReal = cells.find((c) => c !== null);
+      const month = firstReal ? monthOf(firstReal.date) : null;
+      out.push({ month: month && month !== lastMonth ? month : null, cells });
+      if (month) lastMonth = month;
+    }
+    return out;
+  }, [data]);
+
+  const studiedDays = data.streak.filter((c) => c.minutes > 0).length;
+  let current = 0;
+  for (let i = data.streak.length - 1; i >= 0; i--) {
+    const c = data.streak[i];
+    const hit = c.minutes > 0 && (c.target <= 0 || c.minutes >= c.target * 0.5);
+    if (hit) current++;
+    else if (i === data.streak.length - 1) continue; // today is not over yet
+    else break;
+  }
+  if (studiedDays === 0) {
+    return (
+      <Card className="rounded-3xl">
+        <StartStudying title="Your streak starts today" description="Each day you study fills one square of the last 100 days." />
+      </Card>
+    );
+  }
+  return (
+    <section className={CARD} aria-labelledby="streak-grid">
+      <div className="mb-4 flex items-baseline justify-between gap-2">
+        <h2 id="streak-grid" className="text-lg font-bold text-ink">Last 100 days</h2>
+        <p className="tnum text-sm text-ink-muted">
+          <span className="font-bold text-ink">{studiedDays}</span> days studied
+          {current > 0 && <> · <span className="font-bold text-ink">{current}</span> day streak</>}
+        </p>
+      </div>
+      <div className="overflow-x-auto pb-1">
+        <div className="flex w-max gap-1" role="img" aria-label={`${studiedDays} of the last 100 days studied`}>
+          {cols.map((col, i) => (
+            <div key={i} className="flex flex-col gap-1">
+              <span className="h-4 text-[11px] font-medium leading-4 text-ink-muted">{col.month ?? ""}</span>
+              {Array.from({ length: 7 }, (_, r) => {
+                const c = col.cells[r];
+                return c ? (
+                  <span
+                    key={r}
+                    title={`${c.date}: ${formatMinutes(c.minutes)}`}
+                    className={cn("h-4 w-4 rounded-[4px]", cellClass(c), c.date === data.today && "ring-2 ring-ink/70")}
+                  />
+                ) : (
+                  <span key={r} className="h-4 w-4" aria-hidden="true" />
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="mt-4 flex items-center justify-end gap-1.5 text-xs text-ink-muted">
+        Less
+        {["bg-wash/[0.07]", "bg-accent/30", "bg-accent/60", "bg-accent"].map((c) => (
+          <span key={c} className={cn("h-3.5 w-3.5 rounded-[4px]", c)} aria-hidden="true" />
+        ))}
+        Target met
+      </div>
+    </section>
   );
 }

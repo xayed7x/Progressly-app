@@ -1,43 +1,28 @@
 'use client';
 
-import { parseISO } from 'date-fns';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
-import ActivityLogger from './ActivityLogger';
+import { SessionForm } from './SessionForm';
 import type { ActivityReadWithCategory, Category } from '@/lib/types';
 
 interface AddSessionSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The day the session belongs to (YYYY-MM-DD). */
+  /** The study day the session belongs to (YYYY-MM-DD). */
   date: string;
+  /** The user's study subjects. */
   categories: Category[];
   lastEndTime?: string;
   onActivityLogged: (activity?: ActivityReadWithCategory) => void;
-  addOptimisticActivity: (activity: ActivityReadWithCategory) => void;
 }
 
-export function AddSessionSheet({
-  open,
-  onOpenChange,
-  date,
-  categories,
-  lastEndTime,
-  onActivityLogged,
-  addOptimisticActivity,
-}: AddSessionSheetProps) {
+export function AddSessionSheet({ open, onOpenChange, date, categories, lastEndTime, onActivityLogged }: AddSessionSheetProps) {
   return (
-    <BottomSheet
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Add past session"
-      description="Log something you already did."
-    >
-      <ActivityLogger
-        categories={categories}
+    <BottomSheet open={open} onOpenChange={onOpenChange} title="Add past session" description="Study time you forgot to track.">
+      <SessionForm
+        subjects={categories}
+        date={date}
         lastEndTime={lastEndTime}
-        selectedDate={parseISO(date)}
-        addOptimisticActivity={addOptimisticActivity}
-        onActivityLogged={(a) => {
+        onLogged={(a) => {
           onActivityLogged(a);
           onOpenChange(false);
         }}

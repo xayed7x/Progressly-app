@@ -16,9 +16,6 @@ import useSWR, { useSWRConfig } from 'swr';
 import { parseISO, addDays, format } from 'date-fns';
 import { Moon, Target } from 'lucide-react';
 
-// NOT RENDERED ON PURPOSE: DailyCoachInsight (needs a real AI endpoint), PatternInsights
-// (pattern detection is never run) and VoiceLogging (not functional yet). Keep them
-// out of this page until those features are finished - see MIGRATION_PLAN.md.
 import { DashboardLoading } from './_components/DashboardLoading';
 import { TodayHeader } from './_components/TodayHeader';
 import { FocusTimer } from './_components/FocusTimer';
@@ -30,11 +27,11 @@ import { InstallBanner } from '../_components/InstallBanner';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import type { TargetTab } from './_components/TargetSheet';
 import { Button } from '@/components/ui/button';
-import { useDashboard, useActivitiesForDate, createChallengeRequest } from '@/hooks/useDashboard';
+import { useDashboard, useActivitiesForDate } from '@/hooks/useDashboard';
 import { useBuddies } from '@/hooks/useStudy';
 import { useUser } from '@/components/AuthProvider';
 import { apiFetch, fetcher } from '@/lib/fetcher';
-import { isStudyCategory, studiedMinutes, studyTargetMinutes, studySetupPrefill, isFirstRun, isNonStudyName, DEFAULT_QUICK_SUBJECTS, type SetupPrefill } from '@/lib/study';
+import { isStudyCategory, studiedMinutes, studyTargetMinutes, studySetupPrefill, isFirstRun, DEFAULT_QUICK_SUBJECTS, type SetupPrefill } from '@/lib/study';
 import { newBuddyNames } from '@/lib/buddies';
 import { useToast } from '@/hooks/use-toast';
 import { PushPrompt } from './_components/PushPrompt';
@@ -44,18 +41,13 @@ import { challengeDayNumber } from '@/lib/challenge';
 import type {
   ActivityDto,
   ActivityReadWithCategory,
-  Category,
   ChallengeView,
-  CommitmentProgress,
   DailyChallengeMetrics,
 } from '@/lib/types';
-import { defaultActivityCategories } from '@/lib/constants';
 
 const DATE_FORMAT = 'yyyy-MM-dd';
 
 // Sheets and dialogs are not needed for the first paint: they load (as separate chunks) the first time they open.
-const ChallengeSetup = dynamic(() => import('./_components/ChallengeSetup').then((m) => m.ChallengeSetup), { ssr: false });
-const EndOfDaySummary = dynamic(() => import('./_components/EndOfDaySummary').then((m) => m.EndOfDaySummary), { ssr: false });
 const HundredDayGrid = dynamic(() => import('./_components/HundredDayGrid').then((m) => m.HundredDayGrid), { ssr: false });
 const QuickSetup = dynamic(() => import('./_components/QuickSetup').then((m) => m.QuickSetup), { ssr: false });
 const TargetSheet = dynamic(() => import('./_components/TargetSheet').then((m) => m.TargetSheet), { ssr: false });
@@ -78,8 +70,6 @@ export default function DashboardClientPage() {
   const { mutate: globalMutate } = useSWRConfig();
 
   const [optimisticActivities, setOptimisticActivities] = useState<ActivityReadWithCategory[]>([]);
-  const [showChallengeSetup, setShowChallengeSetup] = useState(false);
-  const [showEndOfDay, setShowEndOfDay] = useState(false);
   const [showEndDaySheet, setShowEndDaySheet] = useState(false);
   const [isEndingDay, setIsEndingDay] = useState(false);
   const [addSessionDate, setAddSessionDate] = useState<string | null>(null);
@@ -99,17 +89,8 @@ export default function DashboardClientPage() {
   // The server decides which wake-to-wake day the user is living (in THEIR timezone).
   const effectiveDate = data?.effective_date ?? null;
 
-  const sortedCategories = useMemo((): Category[] => {
-    if (!data?.categories) return [];
-    const template = defaultActivityCategories;
-    const defaults = data.categories
-      .filter((c) => template.includes(c.name))
-      .sort((a, b) => template.indexOf(a.name) - template.indexOf(b.name));
-    const custom = data.categories
-      .filter((c) => !template.includes(c.name))
-      .sort((a, b) => a.name.localeCompare(b.name));
-    return [...defaults, ...custom];
-  }, [data?.categories]);
+  // The server only sends study subjects (never life categories).
+  const studyCategories = data?.categories ?? [];
 
   const todaysActivities = useMemo(
     (): ActivityDto[] => (data && effectiveDate ? data.activities.filter((a) => a.effective_date === effectiveDate) : []),
@@ -253,7 +234,6 @@ export default function DashboardClientPage() {
 
   /** After a plan is created: close the modal, show the new challenge now, then refresh everything. */
   const afterPlanCreated = async (created: ChallengeView) => {
-    setShowChallengeSetup(false);
     if (data) await mutate({ ...data, challenge: created, stats: null, today_metrics: null }, { revalidate: false });
     await Promise.all([
       mutate(),
@@ -303,13 +283,11 @@ export default function DashboardClientPage() {
       ? todaysActivities.reduce((a, b) => (b.id > a.id ? b : a)).category?.name ?? null
       : null;
   const hasPlan = !!study || !!activeChallenge;
-  const commitmentProgress: Record<string, CommitmentProgress> = {};
 
   // Without the study tables (migration not applied) the setup falls back to the full wizard.
   // An active challenge without a study profile (people who started before profiles existed) gets
   // the profile attached to it; everyone else gets the normal first-time setup.
   const startSetup = () => {
-    if (!studyAvailable) return setShowChallengeSetup(true);
     setQuickMode(activeChallenge && !study ? 'attach' : 'default');
     setFirstRunOpen(false);
     setShowQuickSetup(true);
@@ -317,7 +295,7 @@ export default function DashboardClientPage() {
   let setupPrefill: SetupPrefill = studySetupPrefill(activeChallenge, data.categories, effectiveDate, study?.profile);
   if (firstRunOpen) {
     // Suggest what the inviter studies (their subject names are already visible to buddies).
-    const theirs = (buddies?.summaries ?? []).flatMap((b) => b.subjects_today).filter((s) => !isNonStudyName(s));
+    const theirs = (buddies?.summaries ?? []).flatMap((b) => b.subjects_today);
     const unique = Array.from(new Set(theirs));
     setupPrefill = { hours: 6, examDate: '', subjects: unique.length > 0 ? unique.slice(0, 5) : DEFAULT_QUICK_SUBJECTS };
   }
@@ -334,6 +312,7 @@ export default function DashboardClientPage() {
           totalDays={activeChallenge?.duration_days ?? 100}
           challengeCompleted={!!completedChallenge}
           streak={data.stats?.current_streak ?? 0}
+          canEndDay={effectiveDate <= data.today}
           onEndDay={() => setShowEndDaySheet(true)}
         />
 
@@ -366,7 +345,7 @@ export default function DashboardClientPage() {
         )}
 
         <FocusTimer
-          categories={sortedCategories}
+          categories={studyCategories}
           selectedDate={parseISO(effectiveDate)}
           lastEndTime={lastEndTime}
           onActivityLogged={handleActivityLogged}
@@ -374,7 +353,6 @@ export default function DashboardClientPage() {
           onAddPastSession={() => setAddSessionDate(effectiveDate)}
           onLogGap={() => setAddSessionDate(effectiveDate)}
           subjects={subjects}
-          showNonStudy={study?.profile.show_non_study ?? false}
           lastCategoryName={lastCategoryName}
           onRunningChange={setRunningSession}
         />
@@ -428,10 +406,6 @@ export default function DashboardClientPage() {
         firstRun={firstRunOpen}
         welcome={joinedWith ? `You and ${joinedWith} are now study buddies` : null}
         initial={setupPrefill}
-        onAdvanced={() => {
-          setShowQuickSetup(false);
-          setShowChallengeSetup(true);
-        }}
       />
       )}
 
@@ -480,10 +454,9 @@ export default function DashboardClientPage() {
         open={!!addSessionDate}
         onOpenChange={(o) => !o && setAddSessionDate(null)}
         date={addSessionDate ?? effectiveDate}
-        categories={sortedCategories}
+        categories={studyCategories}
         lastEndTime={addSessionDate === effectiveDate ? lastEndTime : undefined}
         onActivityLogged={handleActivityLogged}
-        addOptimisticActivity={addOptimisticActivity}
       />
       )}
 
@@ -498,47 +471,9 @@ export default function DashboardClientPage() {
             <Moon aria-hidden="true" />
             {isEndingDay ? 'Ending…' : 'End my day'}
           </Button>
-          {activeChallenge && (
-            <Button
-              variant="secondary"
-              className="w-full"
-              onClick={() => {
-                setShowEndDaySheet(false);
-                setShowEndOfDay(true);
-              }}
-            >
-              Write a day review first
-            </Button>
-          )}
         </div>
       </BottomSheet>
 
-      {showChallengeSetup && (
-      <ChallengeSetup
-        isOpen={showChallengeSetup}
-        onClose={() => setShowChallengeSetup(false)}
-        onComplete={async (input) => {
-          const created = await createChallengeRequest(input);
-          await afterPlanCreated(created);
-        }}
-        categories={sortedCategories}
-      />
-      )}
-
-      {activeChallenge && showEndOfDay && (
-        <EndOfDaySummary
-          isOpen={showEndOfDay}
-          onClose={() => setShowEndOfDay(false)}
-          challenge={activeChallenge}
-          date={effectiveDate}
-          activities={todaysActivities as unknown as ActivityReadWithCategory[]}
-          commitmentProgress={commitmentProgress}
-          onComplete={() => {
-            setShowEndOfDay(false);
-            mutate();
-          }}
-        />
-      )}
     </div>
   );
 }

@@ -11,7 +11,6 @@ export async function getDailySummary(date: string): Promise<DailySummaryItem[]>
 export function updateActivity(
   activityId: number,
   updateData: {
-    activity_name: string;
     start_time: string;
     end_time: string;
     category_id: number;

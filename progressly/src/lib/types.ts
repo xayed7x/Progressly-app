@@ -283,8 +283,10 @@ export interface DashboardPayload {
   timezone: string;
   /** The user's calendar date in their timezone. */
   today: string;
-  /** The wake-to-wake day they are currently living. */
+  /** The study day they are currently living (starts at day_start_hour). */
   effective_date: string;
+  /** Local hour the study day starts (default 4). */
+  day_start_hour: number;
   /** Activities with effective_date >= window_start (last 60 days). */
   window_start: string;
   activities: ActivityDto[];
@@ -316,7 +318,6 @@ export interface StudyProfile {
   daily_target_minutes: number;
   exam_date: string | null;
   show_live_status: boolean;
-  show_non_study: boolean;
 }
 
 /** The profile plus the targets that apply to the day being lived and the next one. */

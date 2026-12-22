@@ -1,39 +1,21 @@
 /**
- * "Wake-up to wake-up" day logic.
+ * The study day.
  *
- * A user's *effective date* is the day they are currently living, which differs
- * from the calendar date late at night: a user who is still up at 00:30 is still
- * in yesterday's day until they sleep (and wake) or press "End my day".
+ * A user's *effective date* is the day they are currently studying in. It differs from the
+ * calendar date for the first hours after midnight: the study day starts at `day_start_hour`
+ * local time (default 04:00), so a session at 01:30 still belongs to yesterday's day.
  *
- * Rules (PRODUCT DECISIONS, see MIGRATION_PLAN.md):
- *  1. A "night sleep" is an activity in a category named "Sleep" that lasts
- *     >= 2 h and ends between 04:00 and 12:00. Logged under effective date D it
- *     closes day D; day D+1 begins at the moment it ends.
- *  2. With no such sleep, the new calendar date only starts at ROLLOVER_HOUR
- *     (local 12:00) - unless something is already logged for the new date.
- *  3. A manual "End my day" (valid for 48 h) moves the effective date forward,
- *     never backward, and never past the user's calendar today.
+ * Rules (PRODUCT DECISIONS):
+ *  1. effective date = the local date of (now - day_start_hour).
+ *  2. A manual "End day" (valid for 48 h) moves the effective date forward, never backward,
+ *     and never further than tomorrow's calendar date (you may end the evening early).
+ *  Nothing else (no sleep detection, no logged activity) can change the day.
  */
-import {
-  addDays,
-  minutesOfDayInTimeZone,
-  timeToMinutes,
-  todayInTimeZone,
-  durationMinutes,
-} from './index';
+import { addDays, todayInTimeZone } from './index';
 
-export const ROLLOVER_HOUR = 12;
-export const NIGHT_SLEEP_MIN_MINUTES = 120;
-export const NIGHT_SLEEP_END_FROM_HOUR = 4;
-export const NIGHT_SLEEP_END_BEFORE_HOUR = 12;
+export const DEFAULT_DAY_START_HOUR = 4;
+export const MAX_DAY_START_HOUR = 12;
 export const MANUAL_END_DAY_VALID_HOURS = 48;
-
-export interface EffectiveDateActivity {
-  effective_date: string | null;
-  start_time: string;
-  end_time: string;
-  category_id: number | null;
-}
 
 export interface ManualEndDay {
   /** The effective date the user advanced to. */
@@ -45,70 +27,43 @@ export interface ManualEndDay {
 export interface EffectiveDateInput {
   now: Date;
   timeZone: string;
-  /** ids of categories named "sleep" (case-insensitive) */
-  sleepCategoryIds: number[];
-  /** recent activities (at least the last 3 effective dates) */
-  activities: EffectiveDateActivity[];
+  /** Local hour the study day starts (0-12). Default 4. */
+  dayStartHour?: number | null;
   manualEndDay?: ManualEndDay | null;
 }
 
 export interface EffectiveDateResult {
   /** The user's calendar date in their timezone. */
   today: string;
-  /** The day they are currently living (<= today). */
+  /** The day they are currently living (<= today + 1 only after a manual End day). */
   effectiveDate: string;
-  reason: 'rollover' | 'night-sleep' | 'activity' | 'manual-end-day';
+  reason: 'day-start' | 'manual-end-day';
 }
 
-export function isNightSleep(
-  a: Pick<EffectiveDateActivity, 'start_time' | 'end_time'>
-): boolean {
-  const endHour = Math.floor(timeToMinutes(a.end_time) / 60);
-  return (
-    endHour >= NIGHT_SLEEP_END_FROM_HOUR &&
-    endHour < NIGHT_SLEEP_END_BEFORE_HOUR &&
-    durationMinutes(a.start_time, a.end_time) >= NIGHT_SLEEP_MIN_MINUTES
-  );
+export function clampDayStartHour(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(n)) return DEFAULT_DAY_START_HOUR;
+  return Math.min(MAX_DAY_START_HOUR, Math.max(0, Math.trunc(n)));
+}
+
+/** The study day a given instant belongs to (ignores manual End day). */
+export function studyDayOf(instant: Date, timeZone: string, dayStartHour?: number | null): string {
+  const shifted = new Date(instant.getTime() - clampDayStartHour(dayStartHour ?? DEFAULT_DAY_START_HOUR) * 3_600_000);
+  return todayInTimeZone(timeZone, shifted);
 }
 
 export function computeEffectiveDate(input: EffectiveDateInput): EffectiveDateResult {
-  const { now, timeZone, sleepCategoryIds, activities, manualEndDay } = input;
+  const { now, timeZone, manualEndDay } = input;
   const today = todayInTimeZone(timeZone, now);
-  const nowMinutes = minutesOfDayInTimeZone(timeZone, now);
-
-  // Baseline: before 12:00 with nothing newer, we are still in yesterday.
-  let effective = nowMinutes >= ROLLOVER_HOUR * 60 ? today : addDays(today, -1);
-  let reason: EffectiveDateResult['reason'] = 'rollover';
-
-  const consider = (date: string, why: EffectiveDateResult['reason']) => {
-    if (date > today) return; // never in the future
-    if (date > effective) {
-      effective = date;
-      reason = why;
-    }
-  };
-
-  for (const a of activities) {
-    if (!a.effective_date) continue;
-
-    // Anything already logged for a date means the user is at least in that date.
-    consider(a.effective_date, 'activity');
-
-    // A finished night sleep logged under D starts day D+1 when it ended.
-    if (a.category_id !== null && sleepCategoryIds.includes(a.category_id) && isNightSleep(a)) {
-      const wakeDate = addDays(a.effective_date, 1);
-      const endMinutes = timeToMinutes(a.end_time);
-      const hasEnded = wakeDate < today || (wakeDate === today && nowMinutes >= endMinutes);
-      if (hasEnded) consider(wakeDate, 'night-sleep');
-    }
-  }
+  let effective = studyDayOf(now, timeZone, input.dayStartHour);
+  let reason: EffectiveDateResult['reason'] = 'day-start';
 
   if (manualEndDay) {
     const ageHours = (now.getTime() - manualEndDay.endedAt.getTime()) / 3_600_000;
-    if (ageHours >= 0 && ageHours < MANUAL_END_DAY_VALID_HOURS) {
-      consider(manualEndDay.date, 'manual-end-day');
+    if (ageHours >= 0 && ageHours < MANUAL_END_DAY_VALID_HOURS && manualEndDay.date <= addDays(today, 1) && manualEndDay.date > effective) {
+      effective = manualEndDay.date;
+      reason = 'manual-end-day';
     }
   }
-
   return { today, effectiveDate: effective, reason };
 }

@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { updateActivity } from "@/lib/apiClient";
-import { useCategories } from "@/hooks/useCategories";
+import { useDashboard } from "@/hooks/useDashboard";
 
 interface EditActivityDialogProps {
   activity: ActivityReadWithCategory;
@@ -23,10 +23,11 @@ export function EditActivityDialog({
   onClose,
   onActivityUpdated,
 }: EditActivityDialogProps) {
-  const { data: categories } = useCategories();
+  // Same SWR key as Home: the study subjects come from its cache.
+  const { data: dash } = useDashboard();
+  const categories = dash?.categories;
   
   // Form state - initialize with activity data
-  const [activityName, setActivityName] = useState(activity.activity_name);
   const [startTime, setStartTime] = useState(activity.start_time);
   const [endTime, setEndTime] = useState(activity.end_time);
   const [categoryId, setCategoryId] = useState(activity.category_id?.toString() || "");
@@ -34,7 +35,6 @@ export function EditActivityDialog({
 
   // Reset form when activity changes
   useEffect(() => {
-    setActivityName(activity.activity_name);
     setStartTime(activity.start_time);
     setEndTime(activity.end_time);
     setCategoryId(activity.category_id?.toString() || "");
@@ -43,7 +43,7 @@ export function EditActivityDialog({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!activityName.trim() || !startTime || !endTime || !categoryId) {
+    if (!startTime || !endTime || !categoryId) {
       return;
     }
 
@@ -51,7 +51,6 @@ export function EditActivityDialog({
     
     try {
       await updateActivity(Number(activity.id), {
-        activity_name: activityName.trim(),
         start_time: startTime,
         end_time: endTime,
         category_id: parseInt(categoryId),
@@ -70,22 +69,10 @@ export function EditActivityDialog({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[425px] bg-secondary text-ink border border-border">
         <DialogHeader>
-          <DialogTitle>Edit Activity</DialogTitle>
+          <DialogTitle>Edit session</DialogTitle>
         </DialogHeader>
         
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="activity-name">Activity Name</Label>
-            <Input
-              id="activity-name"
-              value={activityName}
-              onChange={(e) => setActivityName(e.target.value)}
-              placeholder="What did you do?"
-              className="bg-raised"
-              required
-            />
-          </div>
-
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="start-time">Start Time</Label>
@@ -112,13 +99,13 @@ export function EditActivityDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="category">Category</Label>
+            <Label htmlFor="category">Subject</Label>
             <Select value={categoryId} onValueChange={setCategoryId} required>
               <SelectTrigger className="w-full bg-raised">
-                <SelectValue placeholder="Select a category" />
+                <SelectValue placeholder="Pick a subject" />
               </SelectTrigger>
               <SelectContent>
-                {categories?.map((category: any) => (
+                {categories?.map((category) => (
                   <SelectItem key={category.id} value={category.id.toString()}>
                     <div className="flex items-center gap-2">
                       <div

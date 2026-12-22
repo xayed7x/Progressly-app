@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/dialog";
 import { EditActivityDialog } from "./EditActivityDialog";
 import { deleteActivity } from "@/app/dashboard/activity-actions";
-import { defaultCategoryHexColors } from "@/lib/constants";
 import { durationMinutes } from "@/lib/time";
 import { formatClockTime, formatMinutes } from "@/lib/format";
 
@@ -40,10 +39,7 @@ export default function ActivityCard({
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const color =
-    (activity.category?.name && defaultCategoryHexColors[activity.category.name]) ||
-    activity.category?.color ||
-    "#808080";
+  const color = activity.category?.color || "#808080";
   let minutes = 0;
   try {
     minutes = durationMinutes(activity.start_time, activity.end_time);

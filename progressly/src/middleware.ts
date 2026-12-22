@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
 
 /** Pages that require a signed-in user. */
-const PROTECTED_PREFIXES = ['/dashboard', '/analytics', '/settings', '/chat', '/onboarding'];
+const PROTECTED_PREFIXES = ['/dashboard', '/analytics', '/settings', '/chat'];
 
 function isProtected(pathname: string): boolean {
   return PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -39,6 +39,5 @@ export const config = {
     '/analytics/:path*',
     '/settings/:path*',
     '/chat/:path*',
-    '/onboarding/:path*',
   ],
 };

@@ -8,7 +8,7 @@ import {
   newBuddyNames,
   parseInviteContext,
 } from '@/lib/buddies';
-import { isFirstRun, isNonStudyName, studySetupPrefill } from '@/lib/study';
+import { isFirstRun, studySetupPrefill } from '@/lib/study';
 import { postSignInPath } from '@/lib/post-signin';
 
 // ---- the OAuth callback, with a fake Supabase session -----------------------------------------
@@ -99,11 +99,6 @@ describe('invited new user: sign-in -> auto-accept -> Quick Setup -> timer', () 
     expect(supabase.calls.some((c) => c.table === 'challenges' && c.op === 'insert')).toBe(true);
     expect(supabase.calls.some((c) => c.table === 'user_sessions' && c.op === 'update')).toBe(true);
   });
-
-  it('old /onboarding just redirects to /dashboard', async () => {
-    const { default: Onboarding } = await import('@/app/onboarding/page');
-    expect(() => Onboarding()).toThrow(/NEXT_REDIRECT/);
-  });
 });
 
 describe('invite link context', () => {
@@ -130,20 +125,13 @@ describe('invite link context', () => {
 });
 
 describe('Quick Setup prefill', () => {
-  it('never prefills obvious non-study categories', () => {
-    for (const n of [
-      'Youtube', 'Social Media', 'Sleep', 'Eating & Nutrition', 'Work', 'Family & Social', 'Leisure & Hobbies',
-      'Transportation', 'Home & Chores', 'Personal Time', 'Health & Fitness', 'Spiritual & Faith',
-    ]) {
-      expect(isNonStudyName(n), n).toBe(true);
-    }
-    expect(isNonStudyName('Physics')).toBe(false);
-    expect(isNonStudyName('Homework')).toBe(false);
-    const p = studySetupPrefill(null, [{ name: 'Youtube' }, { name: 'Physics' }, { name: 'Sleep' }], '2026-12-20');
+  it('prefills subjects from study categories, never the generic legacy "Study" ones', () => {
+    const p = studySetupPrefill(null, [{ name: 'Study' }, { name: 'Physics' }, { name: 'Skill Development' }], '2026-12-20');
     expect(p.subjects).toEqual(['Physics']);
   });
 
-  it('falls back to defaults when only non-study categories exist', () => {
-    expect(studySetupPrefill(null, [{ name: 'Youtube' }], '2026-12-20').subjects).toEqual(['Physics', 'Chemistry', 'Math']);
+  it('falls back to defaults when there is nothing to prefill', () => {
+    expect(studySetupPrefill(null, [], '2026-12-20').subjects).toEqual(['Physics', 'Chemistry', 'Math']);
+    expect(studySetupPrefill(null, [{ name: 'Study' }], '2026-12-20').subjects).toEqual(['Physics', 'Chemistry', 'Math']);
   });
 });

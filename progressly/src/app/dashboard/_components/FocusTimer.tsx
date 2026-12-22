@@ -21,8 +21,6 @@ import {
 } from '@/components/ui/dialog';
 import type { Category, ActivityReadWithCategory } from '@/lib/types';
 import { logActivity } from '@/app/dashboard/activity-actions';
-import { createCategory } from '@/app/dashboard/category-actions';
-import { defaultActivityCategories, defaultCategoryHexColors } from '@/lib/constants';
 import { apiFetch } from '@/lib/fetcher';
 import { formatClock } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -37,10 +35,8 @@ interface FocusTimerProps {
   onAddPastSession: () => void;
   /** Open the manual-entry sheet pre-pointed at the gap. */
   onLogGap: () => void;
-  /** The user's study subjects. Empty = not set up yet (legacy chip list). */
+  /** Order of the user's study subjects (the chips follow it). */
   subjects?: string[];
-  /** Also offer non-study categories (Settings -> "Show other activities"). */
-  showNonStudy?: boolean;
   /** Category of the most recent session, used to preselect a subject. */
   lastCategoryName?: string | null;
   /** Tells the page when a session starts/stops (drives the live bar and tab-wide status). */
@@ -57,8 +53,9 @@ interface Chip {
   id: string;
   name: string;
   color: string;
-  isUserCategory: boolean;
 }
+
+const FALLBACK_COLOR = '#808080';
 
 const STORAGE_KEY = 'progressly_running_activity';
 export const TIMER_CHANGED_EVENT = 'progressly:timer-changed';
@@ -75,7 +72,6 @@ export function FocusTimer({
   onAddPastSession,
   onLogGap,
   subjects = [],
-  showNonStudy = false,
   lastCategoryName = null,
   onRunningChange,
 }: FocusTimerProps) {
@@ -90,36 +86,13 @@ export function FocusTimer({
 
   const [gap, setGap] = useState<{ from: string; to: string; minutes: number } | null>(null);
 
-  // Chips: the user's study subjects first. Life categories (Sleep, Leisure...) stay hidden
-  // unless the user turned them on in Settings. Without a setup we fall back to the old list.
+  // Chips: the user's study subjects (the server only sends study categories), in their own order.
   const chips = useMemo((): Chip[] => {
-    const out: Chip[] = [];
-    const seen = new Set<string>();
-    const push = (name: string) => {
-      const key = name.toLowerCase();
-      if (seen.has(key)) return;
-      seen.add(key);
-      const user = categories.find((c) => c.name.toLowerCase() === key);
-      out.push({
-        id: user ? String(user.id) : `preset-${name}`,
-        name: user?.name ?? name,
-        color: defaultCategoryHexColors[user?.name ?? name] || user?.color || '#808080',
-        isUserCategory: !!user,
-      });
-    };
-    if (subjects.length > 0) {
-      subjects.forEach(push);
-      if (showNonStudy) {
-        categories.forEach((c) => push(c.name));
-        defaultActivityCategories.slice(0, 8).forEach(push);
-      }
-    } else {
-      ['Study', 'Skill Development', 'Work'].forEach(push);
-      categories.forEach((c) => push(c.name));
-      defaultActivityCategories.slice(0, 8).forEach(push);
-    }
-    return out;
-  }, [categories, subjects, showNonStudy]);
+    const order = new Map(subjects.map((n, i) => [n.toLowerCase(), i]));
+    return [...categories]
+      .sort((a, b) => (order.get(a.name.toLowerCase()) ?? 999) - (order.get(b.name.toLowerCase()) ?? 999))
+      .map((c) => ({ id: String(c.id), name: c.name, color: c.color || FALLBACK_COLOR }));
+  }, [categories, subjects]);
 
   // Preselect the last used subject: what the user picked last time, else their latest session.
   const [lastUsed, setLastUsed] = useState<string | null>(null);
@@ -239,24 +212,7 @@ export function FocusTimer({
 
   const startTimer = useCallback(async (chip: Chip) => {
     setError(null);
-    let categoryId = chip.id;
-    if (!chip.isUserCategory) {
-      try {
-        const formData = new FormData();
-        formData.set('name', chip.name);
-        formData.set('color', defaultCategoryHexColors[chip.name] || '#808080');
-        const result = await createCategory(formData);
-        if (result.success) categoryId = String(result.data.id);
-        else {
-          setError("Couldn't start the timer. Check your connection and try again.");
-          return;
-        }
-      } catch (e) {
-        console.error('Error creating category:', e);
-        setError("Couldn't start the timer. Check your connection and try again.");
-        return;
-      }
-    }
+    const categoryId = chip.id;
     const timer: RunningActivity = { categoryId, categoryName: chip.name, startTime: new Date().toISOString() };
     try {
       localStorage.setItem(LAST_SUBJECT_KEY, chip.name);
@@ -398,6 +354,9 @@ export function FocusTimer({
       ) : (
         <>
           <h2 className="text-sm font-semibold text-ink-muted">What are you studying?</h2>
+          {chips.length === 0 && (
+            <p className="mt-3 text-sm text-ink-muted">Add a subject in Settings to start the timer.</p>
+          )}
           <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Subject">
             {visibleChips.map((chip) => {
               const active = selected?.id === chip.id;
