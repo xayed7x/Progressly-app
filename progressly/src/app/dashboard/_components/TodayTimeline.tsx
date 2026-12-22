@@ -10,7 +10,6 @@ import ActivityList from './ActivityList';
 
 interface TodayTimelineProps {
   activities: ActivityReadWithCategory[];
-  optimisticActivities: ActivityReadWithCategory[];
   isLoading: boolean;
   onActivityUpdated: () => void;
   onStartTimer: () => void;
@@ -29,17 +28,17 @@ function totalOf(list: ActivityReadWithCategory[]): number {
 }
 
 /** Collapsed by default: one line with the count and total; tap to open the full timeline. */
-export function TodayTimeline({ activities, optimisticActivities, isLoading, onActivityUpdated }: TodayTimelineProps) {
+export function TodayTimeline({ activities, isLoading, onActivityUpdated }: TodayTimelineProps) {
   const [open, setOpen] = useState(false);
 
   const sorted = useMemo(() => {
-    const all = [...optimisticActivities, ...activities];
+    const all = [...activities];
     return all.sort((a, b) => {
       const ta = new Date(a.activity_date.split('T')[0] + 'T' + a.start_time).getTime();
       const tb = new Date(b.activity_date.split('T')[0] + 'T' + b.start_time).getTime();
       return ta - tb;
     });
-  }, [activities, optimisticActivities]);
+  }, [activities]);
 
   const total = useMemo(() => totalOf(sorted), [sorted]);
   const n = sorted.length;

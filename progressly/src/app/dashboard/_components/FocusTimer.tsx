@@ -20,7 +20,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import type { Category, ActivityReadWithCategory } from '@/lib/types';
-import { logActivity } from '@/app/dashboard/activity-actions';
 import { apiFetch } from '@/lib/fetcher';
 import { formatClock } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -28,7 +27,6 @@ import { cn } from '@/lib/utils';
 interface FocusTimerProps {
   categories: Category[];
   onActivityLogged: (activity?: ActivityReadWithCategory) => void;
-  addOptimisticActivity?: (activity: any) => void;
   /** The day the session is logged to (the user's effective day). */
   selectedDate: Date;
   lastEndTime?: string; // HH:MM(:SS)
@@ -66,7 +64,6 @@ const VISIBLE_CHIPS = 6;
 export function FocusTimer({
   categories,
   onActivityLogged,
-  addOptimisticActivity,
   selectedDate,
   lastEndTime,
   onAddPastSession,
@@ -127,19 +124,30 @@ export function FocusTimer({
     }
   };
 
-  const syncTimerToBackend = async (timer: RunningActivity | null) => {
+  /**
+   * Tells the server a timer started. If another device is already studying, the server answers with
+   * ITS timer and we adopt it instead of running a second one.
+   */
+  const syncStart = async (timer: RunningActivity) => {
     try {
-      if (timer) {
-        await apiFetch('/api/timer/active', {
-          method: 'POST',
-          body: JSON.stringify({
-            category_id: String(timer.categoryId),
-            category_name: timer.categoryName,
-            start_time: timer.startTime,
-          }),
+      const res = await apiFetch<{
+        active_timer: { category_id: string; category_name: string; start_time: string };
+        conflict: boolean;
+      }>('/api/timer/active', {
+        method: 'POST',
+        body: JSON.stringify({
+          category_id: String(timer.categoryId),
+          category_name: timer.categoryName,
+          start_time: timer.startTime,
+        }),
+      });
+      if (res.conflict) {
+        setRunning({
+          categoryId: res.active_timer.category_id,
+          categoryName: res.active_timer.category_name,
+          startTime: res.active_timer.start_time,
         });
-      } else {
-        await apiFetch('/api/timer/active', { method: 'DELETE' });
+        setError(`You are already studying ${res.active_timer.category_name} on another device.`);
       }
     } catch (e) {
       console.error('Failed to sync timer:', e);
@@ -160,11 +168,8 @@ export function FocusTimer({
         setRunning(timer);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(timer));
       } else {
-        const local = readLocalTimer();
-        if (local) {
-          setRunning(local);
-          syncTimerToBackend(local);
-        }
+        // The server is the source of truth: no timer there means it was stopped (maybe on another device).
+        setRunning(null);
       }
     } catch (e) {
       console.error('Failed to fetch active timer:', e);
@@ -178,6 +183,15 @@ export function FocusTimer({
 
   useEffect(() => {
     fetchActiveTimer();
+  }, [fetchActiveTimer]);
+
+  // Another device may have started or stopped the timer while this tab was in the background.
+  useEffect(() => {
+    const onVisible = () => {
+      if (!document.hidden) void fetchActiveTimer();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [fetchActiveTimer]);
 
   // Quick Setup can start a timer from outside this component.
@@ -208,9 +222,7 @@ export function FocusTimer({
     };
   }, [running]);
 
-  const formatTimeForApi = (date: Date): string => date.toTimeString().slice(0, 8);
-
-  const startTimer = useCallback(async (chip: Chip) => {
+    const startTimer = useCallback(async (chip: Chip) => {
     setError(null);
     const categoryId = chip.id;
     const timer: RunningActivity = { categoryId, categoryName: chip.name, startTime: new Date().toISOString() };
@@ -221,7 +233,8 @@ export function FocusTimer({
       /* private mode */
     }
     setRunning(timer);
-    syncTimerToBackend(timer);
+    void syncStart(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const checkForGap = useCallback((): boolean => {
@@ -253,51 +266,29 @@ export function FocusTimer({
     setIsSaving(true);
     setError(null);
     try {
-      const startDate = new Date(running.startTime);
-      const endDate = new Date();
-      const startTimeStr = formatTimeForApi(startDate);
-      const endTimeStr = formatTimeForApi(endDate);
-      const minutes = Math.round((endDate.getTime() - startDate.getTime()) / 60000);
-
-      if (minutes < 1) {
-        setRunning(null);
-        syncTimerToBackend(null);
-        return;
+      // The server saves the session (and decides the study day), so a second device or a stale tab cannot double-save.
+      const res = await apiFetch<{
+        logged: ActivityReadWithCategory | null;
+        minutes: number;
+        discarded: 'no_timer' | 'too_short' | 'too_long' | 'bad_start' | 'unknown_subject' | null;
+      }>('/api/timer/stop', { method: 'POST' });
+      setRunning(null);
+      if (res.logged) onActivityLogged(res.logged);
+      else if (res.discarded === 'too_long') {
+        setError('That timer ran for over 16 hours, so it was not saved. Use "Add past session" for the real time.');
+      } else if (res.discarded === 'unknown_subject') {
+        setError('That subject no longer exists, so the session was not saved.');
+      } else if (res.discarded === 'no_timer') {
+        onActivityLogged(); // it was already stopped on another device: just refresh
       }
-
-      const activityDate = format(selectedDate, 'yyyy-MM-dd');
-      const formData = new FormData();
-      formData.set('activity_name', running.categoryName);
-      formData.set('category_id', String(running.categoryId));
-      formData.set('start_time', startTimeStr);
-      formData.set('end_time', endTimeStr);
-
-      addOptimisticActivity?.({
-        id: `temp-${Date.now()}`,
-        activity_name: running.categoryName,
-        start_time: startTimeStr,
-        end_time: endTimeStr,
-        activity_date: activityDate,
-        category_id: running.categoryId,
-        category: categories.find((c) => String(c.id) === String(running.categoryId)) || null,
-        isPendingSync: true,
-      });
-
-      const result = await logActivity(formData, activityDate);
-      if (result.success) {
-        setRunning(null);
-        syncTimerToBackend(null);
-        onActivityLogged(result.data || undefined);
-      } else {
-        setError("Couldn't save that session. Your timer is still running, so try Stop again.");
-      }
+      // under 1 minute: nothing to save, nothing to say
     } catch (e) {
       console.error('Failed to save activity:', e);
       setError("Couldn't save that session. Your timer is still running, so try Stop again.");
     } finally {
       setIsSaving(false);
     }
-  }, [running, isSaving, selectedDate, addOptimisticActivity, onActivityLogged, categories]);
+  }, [running, isSaving, onActivityLogged]);
 
   if (isLoading) {
     // Same footprint as the idle state: nothing jumps when the timer state arrives.

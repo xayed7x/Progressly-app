@@ -69,7 +69,6 @@ export default function DashboardClientPage() {
   const { data, isLoading, mutate } = useDashboard();
   const { mutate: globalMutate } = useSWRConfig();
 
-  const [optimisticActivities, setOptimisticActivities] = useState<ActivityReadWithCategory[]>([]);
   const [showEndDaySheet, setShowEndDaySheet] = useState(false);
   const [isEndingDay, setIsEndingDay] = useState(false);
   const [addSessionDate, setAddSessionDate] = useState<string | null>(null);
@@ -210,12 +209,7 @@ export default function DashboardClientPage() {
     }
   };
 
-  const addOptimisticActivity = (activity: ActivityReadWithCategory) => {
-    setOptimisticActivities((prev) => [activity, ...prev]);
-  };
-
   const handleActivityLogged = (newActivity?: ActivityReadWithCategory) => {
-    setOptimisticActivities([]);
     // First finished session: the right moment to offer notifications (the card checks it is not already on).
     if (newActivity) requestPushOffer();
     if (data && newActivity && typeof newActivity.id === 'number') {
@@ -268,9 +262,7 @@ export default function DashboardClientPage() {
     runningSession && isStudyCategory(runningSession.name, subjects)
       ? Math.max(0, Math.floor((now - Date.parse(runningSession.startTime)) / 60000))
       : 0;
-  const studiedBase =
-    studiedMinutes(todaysActivities, subjects) +
-    studiedMinutes(optimisticActivities.filter((a) => !!a.category), subjects);
+  const studiedBase = studiedMinutes(todaysActivities, subjects);
   const studied = studiedBase + liveMinutes;
   const target = study
     ? study.today_target_minutes
@@ -349,7 +341,6 @@ export default function DashboardClientPage() {
           selectedDate={parseISO(effectiveDate)}
           lastEndTime={lastEndTime}
           onActivityLogged={handleActivityLogged}
-          addOptimisticActivity={addOptimisticActivity}
           onAddPastSession={() => setAddSessionDate(effectiveDate)}
           onLogGap={() => setAddSessionDate(effectiveDate)}
           subjects={subjects}
@@ -359,7 +350,6 @@ export default function DashboardClientPage() {
 
         <TodayTimeline
           activities={todaysActivities as unknown as ActivityReadWithCategory[]}
-          optimisticActivities={optimisticActivities}
           isLoading={false}
           onActivityUpdated={() => mutate()}
           onStartTimer={scrollToTimer}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createActivity, listActivitiesBetween } from '@/server/activities';
+import { createActivity, listActivitiesBetween, updateActivity } from '@/server/activities';
 import { loadStudyScope } from '@/server/study-scope';
 import { fakeCtx, fakeSupabase } from './helpers/fake-supabase';
 
@@ -36,5 +36,15 @@ describe('study-only scope', () => {
     const supabase = fakeSupabase({ category: { rows: [cats[1], cats[3]] }, ...profile });
     expect(await listActivitiesBetween(fakeCtx(supabase), '2026-12-01', '2026-12-20')).toEqual([]);
     expect(supabase.calls).toEqual([]);
+  });
+
+  it('editing a past session\'s subject: allowed to another study subject, refused for a non-study one', async () => {
+    const past = { id: 5, activity_name: 'Study', start_time: '09:00:00', end_time: '10:00:00', activity_date: '', effective_date: '2026-12-01', category_id: 1 };
+    const supabase = fakeSupabase({ category: { rows: cats }, ...profile, loggedactivity: { updated: { ...past, category_id: 3 } } });
+    const ok = await updateActivity(fakeCtx(supabase), 5, { start_time: '09:00', end_time: '10:00', category_id: 3 });
+    expect(ok.category?.name).toBe('Study');
+    expect(ok.effective_date).toBe('2026-12-01'); // the day does not move
+    const err = await updateActivity(fakeCtx(supabase), 5, { start_time: '09:00', end_time: '10:00', category_id: 2 }).catch((e) => e);
+    expect(err.status).toBe(400);
   });
 });

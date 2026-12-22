@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Ctx } from './context';
 import { badRequest, notFound, unwrap } from './errors';
 import { fetchAllRows } from './db';
-import { dateRange, diffDays, todayInTimeZone, weekdayName, isValidDateStr } from '@/lib/time';
+import { addDays, dateRange, diffDays, todayInTimeZone, weekdayName } from '@/lib/time';
 import {
   computeDayProgress,
   deriveDayFields,
@@ -75,7 +75,9 @@ export async function recalculateChallengeMetrics(
 ): Promise<void> {
   const today = todayInTimeZone(ctx.timeZone, ctx.now);
   const start = challenge.start_date;
-  const end = challenge.end_date < today ? challenge.end_date : today;
+  // Up to tomorrow: after "End day" the user is already studying in tomorrow's study day.
+  const latest = addDays(today, 1);
+  const end = challenge.end_date < latest ? challenge.end_date : latest;
   if (diffDays(start, end) < 0) return;
 
   const [activities, categories, existing] = await Promise.all([

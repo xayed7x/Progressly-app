@@ -89,7 +89,9 @@ export async function createActivity(ctx: Ctx, input: unknown): Promise<Activity
   const today = todayInTimeZone(ctx.timeZone, ctx.now);
   let effectiveDate: string;
   if (data.target_date) {
-    if (data.target_date > today) throw badRequest("You can't log activities in the future.");
+    // The current study day may be tomorrow's date after "End day".
+    const latest = (await getEffectiveDate(ctx)).effectiveDate;
+    if (data.target_date > (latest > today ? latest : today)) throw badRequest("You can't log activities in the future.");
     if (data.target_date < addDays(today, -MAX_BACKFILL_DAYS)) {
       throw badRequest('That date is too far in the past.');
     }

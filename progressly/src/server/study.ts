@@ -5,7 +5,7 @@ import { ApiError, badRequest, unwrap } from './errors';
 import { createCategory, listCategories } from './categories';
 import { createChallenge, getCurrentChallenge } from './challenges';
 import { refreshMetrics } from './metrics';
-import { setActiveTimer } from './session';
+import { startActiveTimer } from './session';
 import { getEffectiveDate } from './effective-date';
 import { addDays, isValidDateStr } from '@/lib/time';
 import { isMissingStudySchema } from './study-errors';
@@ -103,15 +103,20 @@ function paletteColor(index: number): string {
   return PALETTE[index % PALETTE.length];
 }
 
+/** Creates the subjects that have no category yet, in ONE insert (was one query per subject). */
 async function ensureSubjectCategories(ctx: Ctx, subjects: string[]): Promise<void> {
   const existing = new Set((await listCategories(ctx)).map((c) => c.name.trim().toLowerCase()));
-  let i = 0;
-  for (const name of subjects) {
-    if (!existing.has(name.toLowerCase())) {
-      await createCategory(ctx, { name, color: paletteColor(i) });
-    }
-    i++;
+  const missing = subjects
+    .map((name, i) => ({ name, color: paletteColor(i) }))
+    .filter((s) => !existing.has(s.name.toLowerCase()));
+  if (missing.length === 0) return;
+  const res = await ctx.supabase.from('category').insert(missing.map((m) => ({ ...m, user_id: ctx.userId }))).select('id');
+  if (res.error?.code === '23505') {
+    // A parallel request created one of them: fall back to one by one (each tolerates duplicates).
+    for (const m of missing) await createCategory(ctx, m);
+    return;
   }
+  unwrap('study.subjects', res);
 }
 
 /** The one commitment the quick setup creates: "study N hours a day", matching every subject. */
@@ -213,7 +218,7 @@ export async function quickSetup(
   if (parsed.data.start_timer) {
     const first = (await listCategories(ctx)).find((c) => c.name.trim().toLowerCase() === subjects[0].toLowerCase());
     if (first) {
-      await setActiveTimer(ctx, {
+      await startActiveTimer(ctx, {
         category_id: String(first.id),
         category_name: first.name,
         start_time: ctx.now.toISOString(),
