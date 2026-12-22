@@ -100,25 +100,41 @@ export function canNotify(input: {
   return { ok: true };
 }
 
-/** Evening reminder: inside the reminder window AND today's studied time is below 50% of the target. */
-export function shouldSendEvening(input: {
+export type EveningSkip = 'no_target' | 'bad_time' | 'outside_window' | 'above_threshold';
+
+/** Why the evening reminder is (not) due. `null` = due. Pure, so the cron can log the reason. */
+export function eveningSkipReason(input: {
   now: Date;
   timeZone: string;
   eveningTime: string;
   studiedMinutes: number;
   targetMinutes: number;
-}): boolean {
-  if (input.targetMinutes <= 0) return false;
+}): EveningSkip | null {
+  if (input.targetMinutes <= 0) return 'no_target';
   const at = parseClock(input.eveningTime);
-  if (at === null) return false;
+  if (at === null) return 'bad_time';
   const { minutes } = localParts(input.now, input.timeZone);
-  if (minutes < at || minutes >= at + EVENING_WINDOW_MINUTES) return false;
-  return input.studiedMinutes < input.targetMinutes * EVENING_BELOW_RATIO;
+  if (minutes < at || minutes >= at + EVENING_WINDOW_MINUTES) return 'outside_window';
+  if (input.studiedMinutes >= input.targetMinutes * EVENING_BELOW_RATIO) return 'above_threshold';
+  return null;
+}
+
+/** Evening reminder: inside the reminder window AND today's studied time is below 50% of the target. */
+export function shouldSendEvening(input: Parameters<typeof eveningSkipReason>[0]): boolean {
+  return eveningSkipReason(input) === null;
+}
+
+export type ForgottenSkip = 'no_timer' | 'too_short' | 'too_old';
+
+export function forgottenSkipReason(timerStart: Date | null, now: Date): ForgottenSkip | null {
+  if (!timerStart || Number.isNaN(timerStart.getTime())) return 'no_timer';
+  const running = now.getTime() - timerStart.getTime();
+  if (running < FORGOTTEN_AFTER_MS) return 'too_short';
+  if (running > FORGOTTEN_MAX_MS) return 'too_old';
+  return null;
 }
 
 /** Forgotten timer: running for 3 hours or more (but not absurdly long). */
 export function shouldSendForgotten(timerStart: Date | null, now: Date): boolean {
-  if (!timerStart || Number.isNaN(timerStart.getTime())) return false;
-  const running = now.getTime() - timerStart.getTime();
-  return running >= FORGOTTEN_AFTER_MS && running <= FORGOTTEN_MAX_MS;
+  return forgottenSkipReason(timerStart, now) === null;
 }

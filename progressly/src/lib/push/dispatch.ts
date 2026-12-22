@@ -34,6 +34,8 @@ export interface DispatchDeps {
 export interface DispatchResult {
   sent: number;
   dropped: number;
+  /** HTTP status codes of failed sends (0 = no status, e.g. a network error). Never message content. */
+  failed: number[];
   skipped: BlockReason | 'no_devices' | null;
 }
 
@@ -58,11 +60,12 @@ export async function deliver(
     sentToday: target.sentToday,
     lastRefAt: target.lastRefAt,
   });
-  if (!verdict.ok) return { sent: 0, dropped: 0, skipped: verdict.reason };
-  if (target.subs.length === 0) return { sent: 0, dropped: 0, skipped: 'no_devices' };
+  if (!verdict.ok) return { sent: 0, dropped: 0, failed: [], skipped: verdict.reason };
+  if (target.subs.length === 0) return { sent: 0, dropped: 0, failed: [], skipped: 'no_devices' };
 
   const ok: string[] = [];
   let dropped = 0;
+  const failed: number[] = [];
   for (const sub of target.subs) {
     try {
       await deps.send(sub, payload);
@@ -75,12 +78,14 @@ export async function deliver(
         } catch {
           /* cleanup is best effort; the next 404/410 retries it */
         }
+      } else {
+        failed.push((err as { statusCode?: number } | null)?.statusCode ?? 0);
       }
       // Any other failure (network, 5xx): keep the subscription, try again next time.
     }
   }
   if (ok.length > 0) await deps.record(target.userId, type, ref, ok);
-  return { sent: ok.length, dropped, skipped: null };
+  return { sent: ok.length, dropped, failed, skipped: null };
 }
 
 /** Raw rows from the push_targets() SQL function -> one UserTarget per person. */

@@ -160,7 +160,7 @@ describe('dead subscription cleanup', () => {
     });
     const { d, drop, record } = deps(send);
     const res = await deliver(target(), 'buddy_live', 'u2', payload, d);
-    expect(res).toEqual({ sent: 1, dropped: 1, skipped: null });
+    expect(res).toEqual({ sent: 1, dropped: 1, failed: [], skipped: null });
     expect(drop).toHaveBeenCalledTimes(1);
     expect(drop).toHaveBeenCalledWith('https://push.example/dead');
     expect(record).toHaveBeenCalledWith('u1', 'buddy_live', 'u2', ['https://push.example/alive']);
@@ -177,7 +177,7 @@ describe('dead subscription cleanup', () => {
     });
     const { d, drop, record } = deps(send);
     const res = await deliver(target(), 'buddy_live', 'u2', payload, d);
-    expect(res).toEqual({ sent: 0, dropped: 0, skipped: null });
+    expect(res).toEqual({ sent: 0, dropped: 0, failed: [503, 503], skipped: null });
     expect(drop).not.toHaveBeenCalled();
     expect(record).not.toHaveBeenCalled(); // nothing delivered => nothing logged
   });
