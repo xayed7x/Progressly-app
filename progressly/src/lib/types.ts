@@ -287,6 +287,8 @@ export interface DashboardPayload {
   effective_date: string;
   /** Local hour the study day starts (default 4). */
   day_start_hour: number;
+  /** First day of the ranking/analytics week: 0 = Sunday ... 6 = Saturday (default 6). */
+  week_start_day: number;
   /** Activities with effective_date >= window_start (last 60 days). */
   window_start: string;
   activities: ActivityDto[];

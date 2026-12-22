@@ -12,7 +12,8 @@ Progressly is a single Next.js 15 app on Vercel talking to Supabase (Postgres + 
 - **Study day**: starts at 04:00 local time (Settings > Study > "New day starts at"). "End day" ends the current day early.
 - **Analytics** (study only): This week (bars vs target, total, best day), Subjects (this week vs last week), Streak (100-day grid).
 - **Buddies**: invite by link or code, see each other's totals and who is studying now; study rooms up to 6 people.
-- **Notifications** (web push): buddy started studying, buddy joined, evening reminder, forgotten timer. Quiet hours 23:00 to 07:00, max 3 a day.
+- **Weekly ranking**: me + buddies by study minutes, Saturday to Friday by default (Settings > Study > "Week starts on"). A small card on Home (only with 1+ buddy) and a list in the buddies sheet. SQL `get_weekly_ranking` returns totals only (migration 009).
+- **Notifications** (web push): buddy started studying, buddy joined, evening reminder, forgotten timer, Friday-night week result. Quiet hours 23:00 to 07:00, max 3 a day.
 - **AI coach** (`/chat`): behind `NEXT_PUBLIC_COACH_ENABLED`.
 - **Install as an app** (PWA), light and dark theme.
 

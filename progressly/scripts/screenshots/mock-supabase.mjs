@@ -182,6 +182,14 @@ export function startMock(scenario = 'full') {
           { buddy_id: 'b3', display_name: 'Tania', studied_minutes: 0, target_minutes: 240, is_live: false, live_subject: null, live_since: null, subjects_today: [], room_ids: [] },
         ]);
       }
+      if (fn === 'get_weekly_ranking') {
+        return send(200, state.scenario === 'empty' ? [] : [
+          { buddy_id: 'b1', display_name: 'Rafi', minutes: 1860, is_me: false },
+          { buddy_id: USER_ID, display_name: 'Zayed', minutes: 1820, is_me: true },
+          { buddy_id: 'b2', display_name: 'Nila', minutes: 900, is_me: false },
+          { buddy_id: 'b3', display_name: 'Tania', minutes: 0, is_me: false },
+        ]);
+      }
       if (fn === 'get_my_study_rooms') return send(200, []);
       if (fn === 'create_buddy_invite') return send(200, 'ABC234');
       if (fn === 'peek_buddy_invite') return send(200, [{ valid: true, inviter_name: 'Rafi', room_name: null }]);

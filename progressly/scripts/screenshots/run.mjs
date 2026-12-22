@@ -54,6 +54,7 @@ async function shoot(name, { authed = true, path: urlPath, scenario = 'full', pr
       const page = await ctx.newPage();
       const errors = [];
       page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+      page.on('response', (r) => r.status() >= 400 && errors.push(`http ${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`));
       page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text().slice(0, 200)}`));
       try {
         await page.goto(APP + urlPath, { waitUntil: 'load', timeout: 45_000 });

@@ -2,9 +2,9 @@
  * Pure notification rules: when we may notify someone, and what counts as "worth a nudge".
  * No I/O here, so every rule is unit-tested.
  */
-export type PushType = 'buddy_live' | 'buddy_joined' | 'evening_reminder' | 'forgotten_timer';
+export type PushType = 'buddy_live' | 'buddy_joined' | 'evening_reminder' | 'forgotten_timer' | 'weekly_result';
 
-export const PUSH_TYPES: readonly PushType[] = ['buddy_live', 'buddy_joined', 'evening_reminder', 'forgotten_timer'];
+export const PUSH_TYPES: readonly PushType[] = ['buddy_live', 'buddy_joined', 'evening_reminder', 'forgotten_timer', 'weekly_result'];
 
 /** No notifications between 23:00 and 07:00 in the RECEIVER's timezone. */
 export const QUIET_START_HOUR = 23;
@@ -28,6 +28,8 @@ export interface PushPrefs {
   buddy_joined: boolean;
   evening_reminder: boolean;
   forgotten_timer: boolean;
+  /** Friday-night "Week result" (needs at least one buddy). */
+  weekly_result: boolean;
   /** "HH:MM" in the user's timezone. */
   evening_time: string;
 }
@@ -38,6 +40,7 @@ export const DEFAULT_PREFS: PushPrefs = {
   buddy_joined: true,
   evening_reminder: true,
   forgotten_timer: true,
+  weekly_result: true,
   evening_time: '19:00',
 };
 
@@ -137,4 +140,20 @@ export function forgottenSkipReason(timerStart: Date | null, now: Date): Forgott
 /** Forgotten timer: running for 3 hours or more (but not absurdly long). */
 export function shouldSendForgotten(timerStart: Date | null, now: Date): boolean {
   return forgottenSkipReason(timerStart, now) === null;
+}
+
+/** The week result goes out on the last evening of the ranking week, 20:00 to 22:59 local (before quiet hours). */
+export const WEEKLY_FROM_HOUR = 20;
+export const WEEKLY_TO_HOUR = 23;
+
+export type WeeklySkip = 'no_buddies' | 'not_last_day' | 'outside_window';
+
+/** Why the week result is (not) due. `weekFrom` is the first day of the ranking week (YYYY-MM-DD). */
+export function weeklySkipReason(input: { now: Date; timeZone: string; weekFrom: string; people: number }): WeeklySkip | null {
+  if (input.people < 2) return 'no_buddies';
+  const { dateKey, minutes } = localParts(input.now, input.timeZone);
+  const days = Math.round((Date.parse(`${dateKey}T00:00:00Z`) - Date.parse(`${input.weekFrom}T00:00:00Z`)) / 86_400_000);
+  if (days !== 6) return 'not_last_day';
+  if (minutes < WEEKLY_FROM_HOUR * 60 || minutes >= WEEKLY_TO_HOUR * 60) return 'outside_window';
+  return null;
 }

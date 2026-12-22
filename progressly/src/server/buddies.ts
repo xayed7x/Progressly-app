@@ -7,6 +7,7 @@ import { ApiError, badRequest, unwrap } from './errors';
 import { getEffectiveDate } from './effective-date';
 import { isMissingStudySchema } from './study';
 import { parseInviteInput, toBuddySummary } from '@/lib/buddies';
+import { rankEntries, weekRange, type RankingRow, type WeeklyRanking } from '@/lib/ranking';
 import type { AcceptInviteStatus, BuddiesPayload, BuddySummary, StudyRoom } from '@/lib/types';
 
 const UNAVAILABLE = () =>
@@ -39,6 +40,25 @@ export async function getBuddies(ctx: Ctx): Promise<BuddiesPayload> {
       })
     ),
   };
+}
+
+/**
+ * This week's totals for me and my buddies (Saturday-Friday by default). Totals only: the SQL function
+ * returns a name and minutes per person and nothing else.
+ */
+export async function getWeeklyRanking(ctx: Ctx): Promise<WeeklyRanking> {
+  const { effectiveDate } = await getEffectiveDate(ctx);
+  const { from, to } = weekRange(effectiveDate, ctx.weekStartDay);
+  const res = await ctx.supabase.rpc('get_weekly_ranking', { p_from: from, p_to: to });
+  if (isMissingStudySchema(res.error)) return { available: false, from, to, entries: [] };
+  const rows = (unwrap('buddies.ranking', res) ?? []) as Record<string, unknown>[];
+  const parsed: RankingRow[] = rows.map((r) => ({
+    buddy_id: String(r.buddy_id),
+    display_name: String(r.display_name ?? 'Buddy'),
+    minutes: Math.max(0, Number(r.minutes ?? 0)),
+    is_me: r.is_me === true,
+  }));
+  return { available: true, from, to, entries: rankEntries(parsed) };
 }
 
 const inviteSchema = z.object({ room_id: z.string().uuid().nullish() });

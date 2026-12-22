@@ -151,6 +151,7 @@ const prefsSchema = z.object({
   buddy_joined: z.boolean().optional(),
   evening_reminder: z.boolean().optional(),
   forgotten_timer: z.boolean().optional(),
+  weekly_result: z.boolean().optional(),
   evening_time: z.string().refine((v) => parseClock(v) !== null, 'Invalid time.').optional(),
 });
 

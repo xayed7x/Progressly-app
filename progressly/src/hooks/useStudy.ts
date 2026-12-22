@@ -2,6 +2,7 @@
 
 import useSWR from 'swr';
 import { apiFetch, fetcher } from '@/lib/fetcher';
+import type { WeeklyRanking } from '@/lib/ranking';
 import type {
   AcceptInviteStatus,
   BuddiesPayload,
@@ -16,6 +17,16 @@ export function useBuddies(enabled = true) {
     refreshWhenHidden: false,
     revalidateOnFocus: true,
     dedupingInterval: 5_000,
+  });
+}
+
+/** This week's ranking of me + buddies. Only fetched when there is at least one buddy. */
+export function useWeeklyRanking(enabled = true) {
+  return useSWR<WeeklyRanking>(enabled ? '/api/buddies/ranking' : null, fetcher, {
+    refreshInterval: 120_000,
+    refreshWhenHidden: false,
+    revalidateOnFocus: true,
+    dedupingInterval: 10_000,
   });
 }
 

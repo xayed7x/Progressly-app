@@ -57,6 +57,30 @@ export function forgottenTimerMessage(runningMs: number): PushPayload {
   };
 }
 
+export interface WeeklyResult {
+  rank: number;
+  minutes: number;
+  people: number;
+  aheadName: string | null;
+  aheadGap: number | null;
+}
+
+/** Friday night: "Week result: you were #2 with 31h". Friendly, specific, no shame. */
+export function weeklyResultMessage(r: WeeklyResult): PushPayload {
+  const studied = formatMinutes(r.minutes);
+  let body: string;
+  if (r.rank === 1) body = `You studied the most this week among ${r.people} people. Nice work.`;
+  else if (r.aheadName && r.aheadGap && r.aheadGap > 0) body = `${r.aheadName} was ${formatMinutes(r.aheadGap)} ahead. A fresh week starts tomorrow.`;
+  else body = 'A fresh week starts tomorrow.';
+  return {
+    title: `Week result: you were #${r.rank} with ${studied}`,
+    body,
+    url: '/dashboard',
+    tag: 'weekly-result',
+    icon: ICON,
+  };
+}
+
 export function testMessage(): PushPayload {
   return {
     title: 'Notification ঠিকমতো কাজ করছে ✅',

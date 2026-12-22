@@ -49,6 +49,7 @@ export async function getDashboard(ctx: Ctx): Promise<DashboardPayload> {
     today,
     effective_date: effectiveDate,
     day_start_hour: ctx.dayStartHour,
+    week_start_day: ctx.weekStartDay,
     window_start: windowStart,
     activities,
     categories,

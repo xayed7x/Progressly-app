@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { isPushConfigured, sendWebPush } from '@/server/push';
-import { decideCron, type CronRow } from '@/lib/push/cron';
+import { decideCron, decideWeekly, type CronRow, type WeeklyRow } from '@/lib/push/cron';
 import { canNotify } from '@/lib/push/rules';
 import { deliver, type DispatchDeps } from '@/lib/push/dispatch';
 
@@ -58,7 +58,18 @@ export async function POST(request: Request) {
 
   const rows = (res.data ?? []) as CronRow[];
   const now = new Date();
-  const { plans, decisions } = decideCron(rows, now);
+  const evening = decideCron(rows, now);
+
+  // Friday-night week result. Needs migration 009; if it is missing, the rest still runs.
+  const weeklyRes = await supabase.rpc('cron_weekly_candidates', { p_secret: secret });
+  if (weeklyRes.error) console.warn('[cron] weekly candidates unavailable', { code: weeklyRes.error.code ?? 'unknown' });
+  const weeklyRows = (weeklyRes.error ? [] : (weeklyRes.data ?? [])) as WeeklyRow[];
+  const planned = new Map<string, number>();
+  for (const p of evening.plans) planned.set(p.target.userId, (planned.get(p.target.userId) ?? 0) + 1);
+  const weekly = decideWeekly(weeklyRows, now, planned);
+
+  const plans = [...evening.plans, ...weekly.plans];
+  const decisions = [...evening.decisions, ...weekly.decisions];
 
   const skipped: Record<string, number> = {};
   const failed: Record<string, number> = {};

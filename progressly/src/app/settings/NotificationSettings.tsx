@@ -23,11 +23,12 @@ interface PrefsResponse {
   devices: number;
 }
 
-const TYPES: { key: 'buddy_live' | 'buddy_joined' | 'evening_reminder' | 'forgotten_timer'; label: string; hint: string }[] = [
+const TYPES: { key: 'buddy_live' | 'buddy_joined' | 'evening_reminder' | 'forgotten_timer' | 'weekly_result'; label: string; hint: string }[] = [
   { key: 'buddy_live', label: 'A buddy starts studying', hint: 'At most once per buddy every 3 hours.' },
   { key: 'buddy_joined', label: 'Someone joins as your buddy', hint: 'When a friend accepts your invite.' },
   { key: 'evening_reminder', label: 'Evening reminder', hint: 'Only if you are below half of today\'s target.' },
   { key: 'forgotten_timer', label: 'Forgotten timer', hint: 'When a timer runs for more than 3 hours.' },
+  { key: 'weekly_result', label: 'Week result', hint: 'Your ranking among buddies, on the last evening of the week.' },
 ];
 
 /** Settings > Notifications: master switch, per-type switches, evening time and a test button. */

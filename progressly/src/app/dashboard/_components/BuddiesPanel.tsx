@@ -15,7 +15,9 @@ import {
 import { buildInviteUrl, buildShareLinks, parseInviteInput } from '@/lib/buddies';
 import { formatMinutes } from '@/lib/format';
 import { requestPushOffer } from '@/lib/push/client';
+import type { WeeklyRanking } from '@/lib/ranking';
 import type { BuddiesPayload } from '@/lib/types';
+import { WeeklyRankingList } from './WeeklyRankingCard';
 import { cn } from '@/lib/utils';
 
 export interface BuddiesPanelProps {
@@ -26,6 +28,8 @@ export interface BuddiesPanelProps {
   /** The privacy blurb + live-status switch (Settings has its own switch). */
   showPrivacy?: boolean;
   buddies: BuddiesPayload | undefined;
+  /** This week's ranking (shown when there is at least one buddy). */
+  ranking?: WeeklyRanking;
   showLiveStatus: boolean;
   displayName: string;
   dayNumber: number | null;
@@ -39,6 +43,7 @@ export function BuddiesPanel({
   showShareCard = true,
   showPrivacy = true,
   buddies,
+  ranking,
   showLiveStatus,
   displayName,
   dayNumber,
@@ -271,6 +276,8 @@ export function BuddiesPanel({
               </Button>
             </form>
           </section>
+
+          {ranking && <WeeklyRankingList ranking={ranking} />}
 
           {/* ---------- buddies ---------- */}
           <section aria-labelledby="bud-h">

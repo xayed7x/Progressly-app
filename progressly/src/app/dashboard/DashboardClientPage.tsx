@@ -28,7 +28,8 @@ import { BottomSheet } from '@/components/ui/bottom-sheet';
 import type { TargetTab } from './_components/TargetSheet';
 import { Button } from '@/components/ui/button';
 import { useDashboard, useActivitiesForDate } from '@/hooks/useDashboard';
-import { useBuddies } from '@/hooks/useStudy';
+import { useBuddies, useWeeklyRanking } from '@/hooks/useStudy';
+import { WeeklyRankingCard } from './_components/WeeklyRankingCard';
 import { useUser } from '@/components/AuthProvider';
 import { apiFetch, fetcher } from '@/lib/fetcher';
 import { isStudyCategory, studiedMinutes, studyTargetMinutes, studySetupPrefill, isFirstRun, DEFAULT_QUICK_SUBJECTS, type SetupPrefill } from '@/lib/study';
@@ -111,6 +112,8 @@ export default function DashboardClientPage() {
   const subjects = useMemo(() => study?.profile.subjects ?? [], [study]);
   const studyAvailable = data?.study_available ?? false;
   const { data: buddies, mutate: mutateBuddies, isLoading: buddiesLoading } = useBuddies(!!data && studyAvailable);
+  const hasBuddies = !!buddies?.available && buddies.summaries.length > 0;
+  const { data: ranking, mutate: mutateRanking } = useWeeklyRanking(hasBuddies);
   const { toast } = useToast();
 
   // Arriving from an invite link: the sign-in callback already connected us ("?joined=Zayed").
@@ -239,11 +242,11 @@ export default function DashboardClientPage() {
     setShowQuickSetup(false);
     if (created) await afterPlanCreated(created);
     else await mutate();
-    await mutateBuddies();
+    await Promise.all([mutateBuddies(), mutateRanking()]);
   };
 
   const refreshStudy = async () => {
-    await Promise.all([mutate(), mutateBuddies()]);
+    await Promise.all([mutate(), mutateBuddies(), mutateRanking()]);
   };
 
   const scrollToTimer = () => {
@@ -336,6 +339,8 @@ export default function DashboardClientPage() {
           </section>
         )}
 
+        {hasPlan && hasBuddies && <WeeklyRankingCard ranking={ranking} onOpen={() => setShowBuddies(true)} />}
+
         <FocusTimer
           categories={studyCategories}
           selectedDate={parseISO(effectiveDate)}
@@ -417,6 +422,7 @@ export default function DashboardClientPage() {
           open={showBuddies}
           onOpenChange={setShowBuddies}
           buddies={buddies}
+          ranking={ranking}
           showLiveStatus={study?.profile.show_live_status ?? true}
           displayName={(study?.profile.display_name || firstName).split(' ')[0]}
           dayNumber={dayNumber}

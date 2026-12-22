@@ -17,6 +17,8 @@ const HOURS = Array.from({ length: 13 }, (_, h) => h);
 const hourLabel = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
 /** Settings > Study: subjects, daily target, exam date, and when a new study day starts. */
+const WEEK_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
 export function StudySettings({ onSetupProfile }: { onSetupProfile: () => void }) {
   const { data, mutate } = useDashboard();
   const { toast } = useToast();
@@ -26,7 +28,9 @@ export function StudySettings({ onSetupProfile }: { onSetupProfile: () => void }
   const [hours, setHours] = useState(6);
   const [examDate, setExamDate] = useState('');
   const [dayStart, setDayStart] = useState(DEFAULT_DAY_START_HOUR);
+  const [weekStart, setWeekStart] = useState(6);
   const [saving, setSaving] = useState(false);
+  const savedWeekStart = data?.week_start_day ?? 6;
   const savedDayStart = data?.day_start_hour ?? DEFAULT_DAY_START_HOUR;
 
   useEffect(() => {
@@ -36,6 +40,7 @@ export function StudySettings({ onSetupProfile }: { onSetupProfile: () => void }
     setExamDate(profile.exam_date ?? '');
   }, [profile]);
   useEffect(() => setDayStart(savedDayStart), [savedDayStart]);
+  useEffect(() => setWeekStart(savedWeekStart), [savedWeekStart]);
 
   if (!data) return null;
 
@@ -58,7 +63,8 @@ export function StudySettings({ onSetupProfile }: { onSetupProfile: () => void }
     hours * 60 !== profile.daily_target_minutes ||
     examDate !== (profile.exam_date ?? '') ||
     subjects.join('|') !== profile.subjects.join('|') ||
-    dayStart !== savedDayStart;
+    dayStart !== savedDayStart ||
+    weekStart !== savedWeekStart;
 
   const save = async () => {
     setSaving(true);
@@ -66,6 +72,9 @@ export function StudySettings({ onSetupProfile }: { onSetupProfile: () => void }
       await updateStudyProfile({ subjects, daily_hours: hours, exam_date: examDate || null });
       if (dayStart !== savedDayStart) {
         await apiFetch('/api/user/day-start', { method: 'POST', body: JSON.stringify({ hour: dayStart }) });
+      }
+      if (weekStart !== savedWeekStart) {
+        await apiFetch('/api/user/week-start', { method: 'POST', body: JSON.stringify({ day: weekStart }) });
       }
       await mutate();
       toast({ title: 'Saved', description: 'Your study settings were updated.' });
@@ -112,6 +121,24 @@ export function StudySettings({ onSetupProfile }: { onSetupProfile: () => void }
               ))}
             </select>
             <p className="mt-1.5 text-sm text-ink-muted">Study after midnight still counts for the day before, until this time.</p>
+          </div>
+          <div>
+            <label htmlFor="week-start" className="mb-1.5 block text-sm font-semibold text-ink">
+              Week starts on
+            </label>
+            <select
+              id="week-start"
+              value={weekStart}
+              onChange={(e) => setWeekStart(Number(e.target.value))}
+              className="h-12 w-full rounded-xl bg-raised px-3 text-[15px] text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              {WEEK_DAYS.map((d, i) => (
+                <option key={d} value={i}>
+                  {d}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1.5 text-sm text-ink-muted">Used for the weekly ranking with your buddies and the weekly chart.</p>
           </div>
           <Button className="w-full" onClick={save} disabled={!dirty || saving || subjects.length === 0}>
             <Check aria-hidden="true" />

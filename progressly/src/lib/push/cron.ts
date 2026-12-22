@@ -4,11 +4,13 @@ import {
   eveningSkipReason,
   forgottenSkipReason,
   localParts,
+  weeklySkipReason,
   type EveningSkip,
+  type WeeklySkip,
   type ForgottenSkip,
   type PushType,
 } from './rules';
-import { eveningMessage, forgottenTimerMessage, type PushPayload } from './messages';
+import { eveningMessage, forgottenTimerMessage, weeklyResultMessage, type PushPayload } from './messages';
 import { groupTargets, type TargetRow, type UserTarget } from './dispatch';
 
 export interface CronRow extends TargetRow {
@@ -36,9 +38,9 @@ export interface CronDecision {
   localMinutes: number;
   studied: number;
   target: number;
-  type: 'evening_reminder' | 'forgotten_timer';
+  type: 'evening_reminder' | 'forgotten_timer' | 'weekly_result';
   planned: boolean;
-  reason: EveningSkip | ForgottenSkip | 'already_sent' | 'planned';
+  reason: EveningSkip | ForgottenSkip | WeeklySkip | 'already_sent' | 'planned';
 }
 
 export interface CronPlan {
@@ -110,4 +112,62 @@ export function planCron(rows: CronRow[], now: Date): PlannedPush[] {
 
 function localDate(now: Date, tz: string): string {
   return localParts(now, tz).dateKey;
+}
+
+/** Rows of cron_weekly_candidates(): one per device, with the person's week standing. */
+export interface WeeklyRow extends TargetRow {
+  week_from: string;
+  week_minutes: number | null;
+  week_rank: number | null;
+  week_people: number | null;
+  ahead_name: string | null;
+  ahead_gap: number | null;
+  weekly_sent: boolean | null;
+}
+
+/**
+ * Plans the Friday-night "Week result". `alreadySent` = notifications this run has planned per user,
+ * so the daily cap counts them too.
+ */
+export function decideWeekly(rows: WeeklyRow[], now: Date, alreadyPlanned: ReadonlyMap<string, number> = new Map()): CronPlan {
+  const firstByUser = new Map<string, WeeklyRow>();
+  for (const r of rows) if (!firstByUser.has(r.uid)) firstByUser.set(r.uid, r);
+
+  const plans: PlannedPush[] = [];
+  const decisions: CronDecision[] = [];
+  for (const target of groupTargets(rows, DEFAULT_PREFS)) {
+    const row = firstByUser.get(target.userId)!;
+    const note = (reason: CronDecision['reason']) =>
+      decisions.push({
+        userId: target.userId,
+        timeZone: target.timeZone,
+        localMinutes: localParts(now, target.timeZone).minutes,
+        studied: row.week_minutes ?? 0,
+        target: 0,
+        type: 'weekly_result',
+        planned: reason === 'planned',
+        reason,
+      });
+    const skip = weeklySkipReason({ now, timeZone: target.timeZone, weekFrom: row.week_from, people: row.week_people ?? 0 });
+    if (skip) {
+      note(skip);
+    } else if (row.weekly_sent) {
+      note('already_sent');
+    } else {
+      plans.push({
+        target: { ...target, sentToday: target.sentToday + (alreadyPlanned.get(target.userId) ?? 0) },
+        type: 'weekly_result',
+        ref: row.week_from,
+        payload: weeklyResultMessage({
+          rank: row.week_rank ?? 1,
+          minutes: row.week_minutes ?? 0,
+          people: row.week_people ?? 1,
+          aheadName: row.ahead_name,
+          aheadGap: row.ahead_gap,
+        }),
+      });
+      note('planned');
+    }
+  }
+  return { plans, decisions };
 }
