@@ -86,7 +86,7 @@ export function InviteClient({ code, signedIn, valid, inviterName, roomName, lin
 
   return (
     <Card>
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent/15 text-accent">
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent/15 text-accent-text">
         <Users className="h-7 w-7" aria-hidden="true" />
       </span>
 
@@ -108,7 +108,7 @@ export function InviteClient({ code, signedIn, valid, inviterName, roomName, lin
             {who ? `${who} invited you to study together` : 'You are invited to study together'}
           </p>
           {who && linkMinutes !== null && linkMinutes > 0 && (
-            <p className="mt-3 rounded-xl bg-accent/10 px-4 py-2 text-sm font-semibold text-accent">
+            <p className="mt-3 rounded-xl bg-accent/10 px-4 py-2 text-sm font-semibold text-accent-text">
               {who} আজ {formatMinutes(linkMinutes)} পড়েছে · {who} studied {formatMinutes(linkMinutes)} today
             </p>
           )}

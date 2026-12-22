@@ -5,36 +5,58 @@ import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { HoursStepper } from './HoursStepper';
 import { setDayTargetRequest } from '@/hooks/useStudy';
+import { cn } from '@/lib/utils';
+
+export type TargetTab = 'today' | 'tomorrow';
 
 interface TargetSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** 'today' edits the day being lived; 'tomorrow' the next one. */
-  which: 'today' | 'tomorrow';
-  date: string;
-  currentMinutes: number;
+  /** Tab shown when the sheet opens. */
+  initialTab: TargetTab;
+  /** The day being lived (the "Today" tab) and the next one. */
+  todayDate: string;
+  tomorrowDate: string;
+  todayMinutes: number;
+  tomorrowMinutes: number;
   onSaved: () => Promise<void> | void;
 }
 
-export function TargetSheet({ open, onOpenChange, which, date, currentMinutes, onSaved }: TargetSheetProps) {
-  const [hours, setHours] = useState(currentMinutes > 0 ? currentMinutes / 60 : 6);
+const toHours = (minutes: number) => (minutes > 0 ? Math.round((minutes / 60) * 2) / 2 : 6);
+
+/** One sheet for both targets: Today / Tomorrow tabs. */
+export function TargetSheet({
+  open,
+  onOpenChange,
+  initialTab,
+  todayDate,
+  tomorrowDate,
+  todayMinutes,
+  tomorrowMinutes,
+  onSaved,
+}: TargetSheetProps) {
+  const [tab, setTab] = useState<TargetTab>(initialTab);
+  const [hours, setHours] = useState({ today: toHours(todayMinutes), tomorrow: toHours(tomorrowMinutes) });
   const [makeDefault, setMakeDefault] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
-      setHours(currentMinutes > 0 ? Math.round((currentMinutes / 60) * 2) / 2 : 6);
+      setTab(initialTab);
+      setHours({ today: toHours(todayMinutes), tomorrow: toHours(tomorrowMinutes) });
       setMakeDefault(false);
       setError(null);
     }
-  }, [open, currentMinutes]);
+    // Only re-seed when the sheet opens, not while the user is editing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const save = async () => {
     setSaving(true);
     setError(null);
     try {
-      await setDayTargetRequest(date, hours, makeDefault);
+      await setDayTargetRequest(tab === 'today' ? todayDate : tomorrowDate, hours[tab], makeDefault);
       await onSaved();
       onOpenChange(false);
     } catch (e) {
@@ -48,11 +70,28 @@ export function TargetSheet({ open, onOpenChange, which, date, currentMinutes, o
     <BottomSheet
       open={open}
       onOpenChange={onOpenChange}
-      title={which === 'today' ? "Today's target" : "Tomorrow's target"}
-      description={which === 'today' ? 'How long do you want to study today?' : 'Decide now, start strong tomorrow.'}
+      title="Study target"
+      description={tab === 'today' ? 'How long do you want to study today?' : 'Decide now, start strong tomorrow.'}
     >
       <div className="space-y-5">
-        <HoursStepper hours={hours} onChange={setHours} min={0} label="Study hours" />
+        <div role="tablist" aria-label="Which day" className="grid grid-cols-2 gap-1 rounded-xl bg-canvas p-1">
+          {(['today', 'tomorrow'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={tab === t}
+              onClick={() => setTab(t)}
+              className={cn(
+                'min-h-[44px] rounded-lg text-sm font-semibold capitalize transition-colors',
+                tab === t ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'
+              )}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+        <HoursStepper hours={hours[tab]} onChange={(h) => setHours((prev) => ({ ...prev, [tab]: h }))} min={0} label="Study hours" />
         <label className="flex min-h-[44px] items-center gap-3 text-sm text-ink">
           <input
             type="checkbox"
@@ -68,7 +107,7 @@ export function TargetSheet({ open, onOpenChange, which, date, currentMinutes, o
           </p>
         )}
         <Button size="lg" className="w-full" onClick={save} disabled={saving}>
-          {saving ? 'Saving…' : 'Save target'}
+          {saving ? 'Saving…' : `Save ${tab}'s target`}
         </Button>
       </div>
     </BottomSheet>

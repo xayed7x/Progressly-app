@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, Sparkles, Settings, BarChart3 } from "lucide-react";
 import { COACH_ENABLED } from "@/lib/features";
-import { motion } from "framer-motion";
 
 const allLinks = [
   { href: "/dashboard", label: "Home", icon: Home },
@@ -35,14 +34,10 @@ export default function BottomNav() {
                 className="relative flex h-full min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-colors"
               >
                 {isActive && (
-                  <motion.span
-                    layoutId="bottom-nav-pill"
-                    className="absolute inset-x-3 top-1.5 h-8 rounded-full bg-accent/15"
-                    transition={{ type: "spring", stiffness: 500, damping: 40 }}
-                  />
+                  <span className="absolute inset-x-3 top-1.5 h-8 rounded-full bg-accent/15" aria-hidden="true" />
                 )}
                 <link.icon
-                  className={`relative h-5 w-5 ${isActive ? "text-accent" : "text-ink-muted"}`}
+                  className={`relative h-5 w-5 ${isActive ? "text-accent-text" : "text-ink-muted"}`}
                   strokeWidth={isActive ? 2.4 : 1.9}
                 />
                 <span className={`relative ${isActive ? "text-ink" : "text-ink-muted"}`}>{link.label}</span>

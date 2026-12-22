@@ -45,24 +45,24 @@ export async function loadStudy(
   ctx: Ctx,
   effectiveDate: string
 ): Promise<{ available: boolean; study: StudyState | null }> {
-  const profileRes = await ctx.supabase
-    .from('study_profiles')
-    .select('display_name, subjects, daily_target_minutes, exam_date, show_live_status, show_non_study')
-    .eq('user_id', ctx.userId)
-    .maybeSingle();
-  if (isMissingStudySchema(profileRes.error)) return { available: false, study: null };
-  const row = unwrap('study.profile', profileRes) as ProfileRow | null;
-  if (!row) return { available: true, study: null };
-
   const tomorrow = addDays(effectiveDate, 1);
-  const targets = (unwrap(
-    'study.dayTargets',
-    await ctx.supabase
+  // Profile and the two day targets are independent: one round trip instead of two.
+  const [profileRes, targetsRes] = await Promise.all([
+    ctx.supabase
+      .from('study_profiles')
+      .select('display_name, subjects, daily_target_minutes, exam_date, show_live_status, show_non_study')
+      .eq('user_id', ctx.userId)
+      .maybeSingle(),
+    ctx.supabase
       .from('study_day_targets')
       .select('target_date, minutes')
       .eq('user_id', ctx.userId)
-      .in('target_date', [effectiveDate, tomorrow])
-  ) ?? []) as { target_date: string; minutes: number }[];
+      .in('target_date', [effectiveDate, tomorrow]),
+  ]);
+  if (isMissingStudySchema(profileRes.error)) return { available: false, study: null };
+  const row = unwrap('study.profile', profileRes) as ProfileRow | null;
+  if (!row) return { available: true, study: null };
+  const targets = (unwrap('study.dayTargets', targetsRes) ?? []) as { target_date: string; minutes: number }[];
 
   const today = targets.find((t) => t.target_date === effectiveDate);
   const next = targets.find((t) => t.target_date === tomorrow);

@@ -16,6 +16,7 @@ import { useInstallPrompt } from "@/hooks/useInstallPrompt";
 import { IOS_INSTALL_HINT } from "../_components/InstallBanner";
 import { StudySettings } from "./StudySettings";
 import { NotificationSettings } from "./NotificationSettings";
+import { AppearanceSettings } from "./AppearanceSettings";
 import { QuickSetup } from "../dashboard/_components/QuickSetup";
 import { ChallengeSetup } from "../dashboard/_components/ChallengeSetup";
 import { useDashboard, createChallengeRequest } from "@/hooks/useDashboard";
@@ -291,7 +292,7 @@ export default function SettingsPage() {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={avatar} alt="" width={56} height={56} className="h-14 w-14 rounded-full object-cover" referrerPolicy="no-referrer" />
           ) : (
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-raised text-xl font-extrabold text-accent">
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-raised text-xl font-extrabold text-accent-text">
               {displayName.charAt(0).toUpperCase()}
             </span>
           )}
@@ -305,6 +306,8 @@ export default function SettingsPage() {
       <StudySettings onSetupProfile={openProfileSetup} />
 
       <NotificationSettings />
+
+      <AppearanceSettings />
 
       {/* 100-day sprint */}
       <section aria-labelledby="sprint-h">
@@ -338,11 +341,11 @@ export default function SettingsPage() {
             {challenge.commitments?.map((c: any, idx: number) => (
               <Row key={idx} label={c.habit} value={`${c.target === 'complete' ? 'Daily' : c.target} ${c.target === 'complete' ? '' : (c.unit || '')} ${c.target === 'complete' ? '' : c.frequency}`.trim()} />
             ))}
-            <button onClick={openNewSprint} className="flex min-h-[52px] w-full items-center justify-between px-4 text-left text-[15px] font-medium text-ink hover:bg-white/[0.03]">
+            <button onClick={openNewSprint} className="flex min-h-[52px] w-full items-center justify-between px-4 text-left text-[15px] font-medium text-ink hover:bg-wash/[0.03]">
               Start a new sprint
               <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
             </button>
-            <button onClick={() => setShowAbandonDialog(true)} className="flex min-h-[52px] w-full items-center px-4 text-left text-[15px] font-medium text-warning hover:bg-white/[0.03]">
+            <button onClick={() => setShowAbandonDialog(true)} className="flex min-h-[52px] w-full items-center px-4 text-left text-[15px] font-medium text-warning hover:bg-wash/[0.03]">
               End this sprint
             </button>
           </Group>
@@ -369,7 +372,7 @@ export default function SettingsPage() {
               </div>
             </div>
           ) : (
-            <button onClick={() => { setEditedGoal(goal); setIsEditingGoal(true); }} className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-white/[0.03]">
+            <button onClick={() => { setEditedGoal(goal); setIsEditingGoal(true); }} className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-wash/[0.03]">
               <span className={`text-[15px] ${goal ? "font-medium text-ink" : "text-ink-muted"}`}>{goal || "Add the goal you are studying for"}</span>
               <Edit2 className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
             </button>
@@ -388,7 +391,7 @@ export default function SettingsPage() {
               <div key={cat.name}>
                 <button
                   onClick={() => (isEditing ? handleSaveTarget(cat.name) : startEditingTarget(cat.name, currentValue))}
-                  className="flex min-h-[52px] w-full items-center justify-between gap-3 px-4 text-left hover:bg-white/[0.03]"
+                  className="flex min-h-[52px] w-full items-center justify-between gap-3 px-4 text-left hover:bg-wash/[0.03]"
                   aria-expanded={isEditing}
                 >
                   <span className="flex min-w-0 items-center gap-3">
@@ -448,7 +451,7 @@ export default function SettingsPage() {
               </div>
             </div>
           ) : (
-            <button onClick={() => setShowAddCategory(true)} className="flex min-h-[52px] w-full items-center gap-3 px-4 text-left text-[15px] font-semibold text-accent hover:bg-white/[0.03]">
+            <button onClick={() => setShowAddCategory(true)} className="flex min-h-[52px] w-full items-center gap-3 px-4 text-left text-[15px] font-semibold text-accent-text hover:bg-wash/[0.03]">
               <Plus className="h-4 w-4" aria-hidden="true" />
               Add a subject
             </button>
@@ -464,13 +467,13 @@ export default function SettingsPage() {
               const shown = await installer.install();
               if (!shown) toast({ title: "Install Progressly", description: IOS_INSTALL_HINT });
             }}
-            className="flex min-h-[52px] w-full items-center gap-3 px-4 text-left text-[15px] font-semibold text-ink hover:bg-white/[0.03]"
+            className="flex min-h-[52px] w-full items-center gap-3 px-4 text-left text-[15px] font-semibold text-ink hover:bg-wash/[0.03]"
           >
-            <Download className="h-4 w-4 text-accent" aria-hidden="true" />
+            <Download className="h-4 w-4 text-accent-text" aria-hidden="true" />
             Install app
           </button>
         )}
-        <button onClick={handleLogout} className="flex min-h-[52px] w-full items-center gap-3 px-4 text-left text-[15px] font-semibold text-warning hover:bg-white/[0.03]">
+        <button onClick={handleLogout} className="flex min-h-[52px] w-full items-center gap-3 px-4 text-left text-[15px] font-semibold text-warning hover:bg-wash/[0.03]">
           <LogOut className="h-4 w-4" aria-hidden="true" />
           Log out
         </button>

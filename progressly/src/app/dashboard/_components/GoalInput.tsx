@@ -57,7 +57,7 @@ export default function GoalInput() {
         <CardFooter>
           <Button
             type="submit"
-            className="w-full bg-accent text-primary hover:bg-accent/90"
+            className="w-full bg-accent-strong text-primary hover:bg-accent-strong/90"
             disabled={isPending} // Disable button while submitting
           >
             {isPending ? "Saving..." : "Save Goal"}

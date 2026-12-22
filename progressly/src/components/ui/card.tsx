@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 // (canvas < surface < raised) and a hairline inset ring.
 const cardVariants = {
   default: "bg-surface shadow-[inset_0_0_0_1px_var(--line)]",
-  elevated: "bg-raised shadow-md shadow-black/20 ring-1 ring-inset ring-white/[0.06]",
+  elevated: "bg-raised shadow-md shadow-black/20 ring-1 ring-inset ring-wash/[0.06]",
   flat: "bg-surface",
   /** Kept for old call sites; gradients are no longer part of the language. */
   gradient: "bg-raised shadow-[inset_0_0_0_1px_var(--line)]",

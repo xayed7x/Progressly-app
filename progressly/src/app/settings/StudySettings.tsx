@@ -159,13 +159,13 @@ export function Switch({ label, hint, checked, onChange }: { label: string; hint
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="flex min-h-[64px] w-full items-center justify-between gap-4 px-4 py-3 text-left hover:bg-white/[0.03]"
+      className="flex min-h-[64px] w-full items-center justify-between gap-4 px-4 py-3 text-left hover:bg-wash/[0.03]"
     >
       <span className="min-w-0">
         <span className="block text-[15px] font-medium text-ink">{label}</span>
         <span className="block text-sm text-ink-muted">{hint}</span>
       </span>
-      <span className={cn('relative h-7 w-12 shrink-0 rounded-full transition-colors', checked ? 'bg-accent' : 'bg-white/15')} aria-hidden="true">
+      <span className={cn('relative h-7 w-12 shrink-0 rounded-full transition-colors', checked ? 'bg-accent' : 'bg-wash/15')} aria-hidden="true">
         <span className={cn('absolute top-1 h-5 w-5 rounded-full transition-all', checked ? 'left-6 bg-canvas' : 'left-1 bg-ink')} />
       </span>
     </button>

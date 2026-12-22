@@ -19,17 +19,23 @@ const config = {
     },
     extend: {
       // ===== DESIGN TOKENS: "a calm study desk at night" =====
-      // One source of truth: the RGB channels live in globals.css (:root).
+      // One source of truth: the RGB channels live in globals.css (:root = light, .dark = dark).
       colors: {
         canvas: "rgb(var(--canvas) / <alpha-value>)", // page background
         surface: "rgb(var(--surface) / <alpha-value>)", // cards
         raised: "rgb(var(--raised) / <alpha-value>)", // sheets, inputs, selected
-        line: "var(--line)", // hairline, rgba(255,255,255,.06)
+        line: "var(--line)", // hairline
         ink: "rgb(var(--ink) / <alpha-value>)", // text
         "ink-muted": "rgb(var(--ink-muted) / <alpha-value>)", // secondary text
+        overlay: "rgb(var(--overlay) / <alpha-value>)", // sheets, dialogs, popovers
+        wash: "rgb(var(--wash) / <alpha-value>)", // subtle tint: white on dark, ink on light
+        info: "rgb(var(--info) / <alpha-value>)", // links, invite
+        streak: "rgb(var(--streak) / <alpha-value>)", // the flame only
         accent: {
-          DEFAULT: "rgb(var(--accent) / <alpha-value>)", // warm amber, the brand
-          foreground: "rgb(var(--canvas) / <alpha-value>)",
+          DEFAULT: "rgb(var(--accent) / <alpha-value>)", // primary green: fills, ring, completed days
+          strong: "rgb(var(--accent-strong) / <alpha-value>)", // primary button background
+          text: "rgb(var(--accent-text) / <alpha-value>)", // green as text / small icons
+          foreground: "rgb(var(--accent-fg) / <alpha-value>)",
         },
         success: "rgb(var(--success) / <alpha-value>)",
         warning: "rgb(var(--warning) / <alpha-value>)",
@@ -38,13 +44,13 @@ const config = {
         background: "rgb(var(--canvas) / <alpha-value>)",
         foreground: "rgb(var(--ink) / <alpha-value>)",
         card: { DEFAULT: "rgb(var(--surface) / <alpha-value>)", foreground: "rgb(var(--ink) / <alpha-value>)" },
-        popover: { DEFAULT: "rgb(var(--raised) / <alpha-value>)", foreground: "rgb(var(--ink) / <alpha-value>)" },
+        popover: { DEFAULT: "rgb(var(--overlay) / <alpha-value>)", foreground: "rgb(var(--ink) / <alpha-value>)" },
         muted: { DEFAULT: "rgb(var(--raised) / <alpha-value>)", foreground: "rgb(var(--ink-muted) / <alpha-value>)" },
         border: "var(--line)",
         input: "rgb(var(--raised) / <alpha-value>)",
         ring: "rgb(var(--accent) / <alpha-value>)",
         destructive: { DEFAULT: "rgb(var(--warning) / <alpha-value>)", foreground: "rgb(var(--canvas) / <alpha-value>)" },
-        primary: { DEFAULT: "rgb(var(--accent) / <alpha-value>)", foreground: "rgb(var(--canvas) / <alpha-value>)" },
+        primary: { DEFAULT: "rgb(var(--accent-strong) / <alpha-value>)", foreground: "rgb(var(--accent-fg) / <alpha-value>)" },
         secondary: { DEFAULT: "rgb(var(--raised) / <alpha-value>)", foreground: "rgb(var(--ink) / <alpha-value>)" },
 
         // Legacy names (kept so untouched components still render on-palette).

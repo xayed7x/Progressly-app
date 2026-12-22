@@ -5,21 +5,74 @@
 /*
  * DESIGN TOKENS - the single source of truth for colour.
  * RGB channels so Tailwind can apply opacity (bg-accent/20).
- * "A calm study desk at night": canvas < surface < raised, one warm amber accent.
+ * Roles: canvas < surface < raised (+ overlay for sheets/dialogs), one green primary,
+ * info blue for links/invite, amber ONLY for the streak flame.
+ * Light is the :root default; `.dark` flips every token. The class is set by an inline
+ * script in <head> before first paint (see src/lib/theme.ts), so there is no flash.
  */
 @layer base {
   :root {
+    --canvas: 247 248 250; /* #F7F8FA */
+    --surface: 255 255 255; /* #FFFFFF */
+    --raised: 241 243 246; /* #F1F3F6 chips, inputs */
+    --overlay: 255 255 255; /* sheets, dialogs, popovers */
+    --ink: 17 24 39; /* #111827 */
+    --ink-muted: 91 99 114; /* #5B6372 (a touch darker than #6B7280 so it stays AA on raised) */
+    --accent: 22 163 74; /* #16A34A primary: progress ring, completed days, focus ring */
+    --accent-strong: 21 128 61; /* #15803D primary buttons (white text passes AA) */
+    --accent-text: 21 128 61; /* green used as text / small icons */
+    --accent-fg: 255 255 255; /* text on a primary button */
+    --info: 37 99 235; /* #2563EB links, invite */
+    --streak: 245 158 11; /* #F59E0B flame only */
+    --success: 21 128 61;
+    --warning: 194 65 12; /* #C2410C */
+    --wash: 17 24 39; /* tint used for subtle fills/hover (white in dark) */
+    --line: #E5E7EB;
+    --radius: 1rem;
+    color-scheme: light;
+  }
+
+  .dark {
     --canvas: 14 15 19; /* #0E0F13 */
     --surface: 22 24 31; /* #16181F */
     --raised: 29 32 41; /* #1D2029 */
+    --overlay: 29 32 41;
     --ink: 236 234 228; /* #ECEAE4 */
     --ink-muted: 154 154 163; /* #9A9AA3 */
-    --accent: 245 184 61; /* #F5B83D */
+    --accent: 34 197 94; /* #22C55E */
+    --accent-strong: 34 197 94;
+    --accent-text: 74 222 128; /* #4ADE80 */
+    --accent-fg: 14 15 19;
+    --info: 96 165 250; /* #60A5FA */
+    --streak: 245 184 61; /* #F5B83D */
     --success: 91 214 138; /* #5BD68A */
     --warning: 240 138 93; /* #F08A5D */
+    --wash: 255 255 255;
     --line: rgba(255, 255, 255, 0.06);
-    --radius: 1rem;
     color-scheme: dark;
+  }
+
+  /* Before the script runs (or with JS blocked) follow the system setting. */
+  @media (prefers-color-scheme: dark) {
+    :root:not(.light):not(.dark) {
+      --canvas: 14 15 19;
+      --surface: 22 24 31;
+      --raised: 29 32 41;
+      --overlay: 29 32 41;
+      --ink: 236 234 228;
+      --ink-muted: 154 154 163;
+      --accent: 34 197 94;
+      --accent-strong: 34 197 94;
+      --accent-text: 74 222 128;
+      --accent-fg: 14 15 19;
+      --info: 96 165 250;
+      --streak: 245 184 61;
+      --success: 91 214 138;
+      --warning: 240 138 93;
+      --wash: 255 255 255;
+      --line: rgba(255, 255, 255, 0.06);
+      color-scheme: dark;
+    }
   }
 
   html {
@@ -48,11 +101,6 @@
   ::selection {
     background: rgb(var(--accent) / 0.3);
   }
-
-  /* Native controls stay dark (date/time pickers, select popups, scrollbars). */
-  input, textarea, select {
-    color-scheme: dark;
-  }
 }
 
 @layer utilities {
@@ -75,13 +123,13 @@
   }
   [data-radix-toast-viewport] [data-state="open"],
   [data-radix-toast-viewport] [data-state="closed"] {
-    background: rgb(var(--raised)) !important;
+    background: rgb(var(--overlay)) !important;
     color: rgb(var(--ink)) !important;
     border-color: var(--line) !important;
   }
   [data-radix-toast-viewport] .destructive {
     background: rgb(var(--warning)) !important;
-    color: rgb(var(--canvas)) !important;
+    color: rgb(var(--accent-fg)) !important;
     border-color: rgb(var(--warning)) !important;
   }
   [data-radix-toast-viewport] [data-radix-toast-title],

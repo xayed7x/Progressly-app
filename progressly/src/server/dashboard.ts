@@ -1,6 +1,6 @@
 import 'server-only';
 import type { Ctx } from './context';
-import { addDays } from '@/lib/time';
+import { addDays, todayInTimeZone } from '@/lib/time';
 import { getEffectiveDate } from './effective-date';
 import { listActivitiesBetween, DASHBOARD_WINDOW_DAYS } from './activities';
 import { listCategories } from './categories';
@@ -11,20 +11,30 @@ import type { DashboardPayload } from '@/lib/types';
 
 /** Everything the dashboard needs in one call (last 60 days of activities). */
 export async function getDashboard(ctx: Ctx): Promise<DashboardPayload> {
-  const { today, effectiveDate } = await getEffectiveDate(ctx);
+  // "today" is pure clock math, so the activity window and categories start immediately,
+  // in parallel with the effective-date lookup (which itself runs 3 queries in parallel).
+  const today = todayInTimeZone(ctx.timeZone, ctx.now);
   const windowStart = addDays(today, -(DASHBOARD_WINDOW_DAYS - 1));
 
-  const [activities, categories, challenge, studyState] = await Promise.all([
-    listActivitiesBetween(ctx, windowStart, today),
-    listCategories(ctx),
-    getCurrentChallenge(ctx, effectiveDate),
+  const activitiesP = listActivitiesBetween(ctx, windowStart, today);
+  const categoriesP = listCategories(ctx);
+  const { effectiveDate } = await getEffectiveDate(ctx);
+
+  // Challenge (+ its metrics) and study state are independent of each other.
+  const challengeP = getCurrentChallenge(ctx, effectiveDate).then(async (c) => {
+    if (!c) return { challenge: null, metrics: [] as Awaited<ReturnType<typeof listMetrics>> };
+    return { challenge: c, metrics: await listMetrics(ctx, c.id) };
+  });
+  const [activities, categories, { challenge, metrics }, studyState] = await Promise.all([
+    activitiesP,
+    categoriesP,
+    challengeP,
     loadStudy(ctx, effectiveDate),
   ]);
 
   let todayMetrics = null;
   let stats = null;
   if (challenge) {
-    const metrics = await listMetrics(ctx, challenge.id);
     todayMetrics = metrics.find((m) => m.date === effectiveDate) ?? null;
     stats = computeChallengeStats(challenge, metrics, effectiveDate);
   }

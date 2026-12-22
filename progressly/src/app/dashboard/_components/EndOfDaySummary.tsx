@@ -56,7 +56,7 @@ interface TimeGap {
 const MOODS: { value: MoodType; label: string; icon: React.ReactNode }[] = [
   { value: 'great', label: 'Great', icon: <Smile className="w-6 h-6 text-success" /> },
   { value: 'good', label: 'Good', icon: <Smile className="w-6 h-6 text-success" /> },
-  { value: 'okay', label: 'Okay', icon: <Meh className="w-6 h-6 text-accent" /> },
+  { value: 'okay', label: 'Okay', icon: <Meh className="w-6 h-6 text-accent-text" /> },
   { value: 'bad', label: 'Bad', icon: <Frown className="w-6 h-6 text-warning" /> },
   { value: 'terrible', label: 'Terrible', icon: <Frown className="w-6 h-6 text-warning" /> },
 ];

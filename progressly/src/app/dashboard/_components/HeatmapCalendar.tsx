@@ -48,8 +48,8 @@ export function HeatmapCalendar({ challengeId, startDate, endDate, today }: Heat
   }, [data]);
 
   const getColorClass = (completionPct: number | null | undefined): string => {
-    if (completionPct === null || completionPct === undefined) return 'bg-white/[0.05]';
-    if (completionPct <= 0) return 'bg-white/[0.09]';
+    if (completionPct === null || completionPct === undefined) return 'bg-wash/[0.05]';
+    if (completionPct <= 0) return 'bg-wash/[0.09]';
     if (completionPct < 40) return 'bg-accent/25';
     if (completionPct < 70) return 'bg-accent/50';
     if (completionPct < 90) return 'bg-accent/75';
@@ -119,7 +119,7 @@ export function HeatmapCalendar({ challengeId, startDate, endDate, today }: Heat
                 
                 const completion = day.metric?.overall_completion_pct;
                 const colorClass = day.isFuture 
-                  ? 'bg-transparent shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]' 
+                  ? 'bg-transparent shadow-[inset_0_0_0_1px_rgb(var(--wash)/0.08)]' 
                   : getColorClass(completion);
                 
                 return (
@@ -158,7 +158,7 @@ export function HeatmapCalendar({ challengeId, startDate, endDate, today }: Heat
         {/* Color legend */}
         <div className="flex items-center gap-1.5 mt-3">
           <Typography variant="caption" color="muted">Less</Typography>
-          <div className="w-3.5 h-3.5 rounded-[4px] bg-white/[0.09]" />
+          <div className="w-3.5 h-3.5 rounded-[4px] bg-wash/[0.09]" />
           <div className="w-3.5 h-3.5 rounded-[4px] bg-accent/25" />
           <div className="w-3.5 h-3.5 rounded-[4px] bg-accent/50" />
           <div className="w-3.5 h-3.5 rounded-[4px] bg-accent/75" />

@@ -9,10 +9,10 @@ import type {
   StudyProfile,
 } from '@/lib/types';
 
-/** Buddies' bars. Refreshes every 30s while the tab is visible so "studying now" stays fresh. */
+/** Buddies' bars. Refreshes every 60s while the tab is visible (paused when hidden, refetched on return) so "studying now" stays fresh. */
 export function useBuddies(enabled = true) {
   return useSWR<BuddiesPayload>(enabled ? '/api/buddies' : null, fetcher, {
-    refreshInterval: 30_000,
+    refreshInterval: 60_000,
     refreshWhenHidden: false,
     revalidateOnFocus: true,
     dedupingInterval: 5_000,

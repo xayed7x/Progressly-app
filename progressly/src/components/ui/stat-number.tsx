@@ -27,7 +27,7 @@ export function StatNumber({ value, unit, label, size = "lg", accent, className 
           className={cn(
             "tnum font-extrabold leading-none tracking-tight",
             sizes[size],
-            accent ? "text-accent" : "text-ink"
+            accent ? "text-accent-text" : "text-ink"
           )}
         >
           {value}

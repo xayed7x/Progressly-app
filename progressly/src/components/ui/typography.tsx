@@ -26,7 +26,7 @@ const colorVariants = {
   primary: "text-ink",
   secondary: "text-ink/80",
   muted: "text-ink-muted",
-  accent: "text-accent",
+  accent: "text-accent-text",
   error: "text-warning",
   inherit: "",
 } as const;
@@ -106,7 +106,7 @@ const BoldNumber: React.FC<BoldNumberProps> = ({
 }) => {
   return (
     <span className={cn(typographyVariants[size], className)}>
-      <span className="font-bold text-accent">{value}</span>
+      <span className="font-bold text-accent-text">{value}</span>
       {unit && <span className="text-ink-muted font-normal">{unit}</span>}
     </span>
   );

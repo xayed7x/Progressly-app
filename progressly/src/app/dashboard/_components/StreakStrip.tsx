@@ -48,7 +48,7 @@ export function StreakStrip({ challenge, effectiveDate, streak, onOpenAll }: Str
       className="flex w-full items-center gap-4 rounded-3xl bg-surface px-5 py-4 text-left shadow-[inset_0_0_0_1px_var(--line)] transition-colors hover:bg-surface/70"
     >
       <span className="flex shrink-0 items-center gap-1.5 text-sm font-bold text-ink">
-        <Flame className={cn('h-5 w-5', streak > 0 ? 'text-accent' : 'text-ink-muted')} aria-hidden="true" />
+        <Flame className={cn('h-5 w-5', streak > 0 ? 'text-streak' : 'text-ink-muted')} aria-hidden="true" />
         <span className="tnum">{streak}</span>
       </span>
       <span className="flex min-w-0 flex-1 justify-between gap-1.5" aria-hidden="true">
@@ -59,9 +59,9 @@ export function StreakStrip({ challenge, effectiveDate, streak, onOpenAll }: Str
                 'h-7 w-7 rounded-lg',
                 d.state === 'done' && 'bg-accent',
                 d.state === 'partial' && 'bg-accent/35',
-                d.state === 'missed' && 'bg-white/[0.09]',
+                d.state === 'missed' && 'bg-wash/[0.09]',
                 d.state === 'today' && 'bg-accent/10 ring-2 ring-inset ring-accent',
-                d.state === 'future' && 'shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]'
+                d.state === 'future' && 'shadow-[inset_0_0_0_1px_rgb(var(--wash)/0.08)]'
               )}
             />
             <span className="text-[10px] font-semibold text-ink-muted">{WEEKDAY[d.weekday]}</span>

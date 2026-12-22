@@ -3,6 +3,7 @@ import "./globals.css";
 import Providers from "./Providers";
 import { AuthProvider } from '@/components/AuthProvider';
 import { ServiceWorkerRegister } from './_components/ServiceWorkerRegister';
+import { THEME_INIT_SCRIPT, THEME_COLORS } from '@/lib/theme';
 
 // Default SEO / Open Graph tags live in metadata.ts so individual pages (e.g. /invite/[code])
 // can override them. A client component cannot export metadata, hence this layout is a server component.
@@ -16,12 +17,15 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`dark ${manrope.variable} ${hindSiliguri.variable}`}
+      className={`${manrope.variable} ${hindSiliguri.variable}`}
       suppressHydrationWarning
     >
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-        <meta name="theme-color" content="#0E0F13" />
+        <meta name="theme-color" content={THEME_COLORS.light} media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content={THEME_COLORS.dark} media="(prefers-color-scheme: dark)" />
+        {/* Runs before first paint: sets html.light / html.dark from the saved choice or the system. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <link id="my-manifest-link" rel="manifest" href="/manifest.json" />
         {/* Google Search Console Verification */}
         <meta name="google-site-verification" content="hWY_M3uBePeRTT9uESKKM-lIlLHCvF7-9tluj1sB_Jw" />

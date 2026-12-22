@@ -56,8 +56,8 @@ export default function Header() {
                 href={link.href}
                 className={`transition-colors duration-200 ${
                   isActive
-                    ? "text-accent"
-                    : "text-textLight hover:text-accent"
+                    ? "text-accent-text"
+                    : "text-textLight hover:text-accent-text"
                 }`}
               >
                 {link.label}

@@ -63,7 +63,7 @@ export function PushPrompt() {
       className="rounded-3xl bg-surface p-5 shadow-[inset_0_0_0_1px_var(--line)]"
     >
       <div className="flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent/15 text-accent">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent/15 text-accent-text">
           {state === 'ios-install' ? <Share className="h-5 w-5" aria-hidden="true" /> : <Bell className="h-5 w-5" aria-hidden="true" />}
         </span>
         <div className="min-w-0 flex-1">
@@ -94,11 +94,11 @@ export function PushPrompt() {
 
       <div className="mt-4 flex gap-2">
         {state !== 'ios-install' && state !== 'unsupported' && (
-          <Button className="flex-1" onClick={turnOn} disabled={busy}>
+          <Button variant="secondary" className="flex-1" onClick={turnOn} disabled={busy}>
             {busy ? 'Turning on…' : 'Turn on notifications'}
           </Button>
         )}
-        <Button variant="secondary" className={state === 'ios-install' ? 'w-full' : ''} onClick={close}>
+        <Button variant="ghost" className={state === 'ios-install' ? 'w-full' : ''} onClick={close}>
           {state === 'ios-install' ? 'Got it' : 'Not now'}
         </Button>
       </div>

@@ -108,7 +108,7 @@ export function DaySummarySheet({
                   </div>
                   <ProgressBar
                     value={total ? (c.duration / total) * 100 : 0}
-                    barClassName="bg-white/40"
+                    barClassName="bg-wash/40"
                     label={`${c.name} share of the day`}
                   />
                 </li>
@@ -118,7 +118,7 @@ export function DaySummarySheet({
 
           <div>
             <h3 className="mb-2 text-sm font-semibold text-ink-muted">Sessions</h3>
-            <ul className="divide-y divide-white/[0.06]">
+            <ul className="divide-y divide-wash/[0.06]">
               {sorted.map((a) => (
                 <li key={a.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                   <span className="min-w-0 truncate font-medium text-ink">{a.activity_name}</span>

@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { motion } from "framer-motion";
 import { clampPct } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -17,7 +16,7 @@ interface ProgressRingProps {
   label?: string;
 }
 
-/** One ring, animated fill (honours prefers-reduced-motion via MotionConfig). */
+/** One ring, CSS-animated fill (the global reduced-motion rule disables the transition). */
 export function ProgressRing({
   value,
   size = 96,
@@ -41,19 +40,17 @@ export function ProgressRing({
       aria-label={label}
     >
       <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-white/[0.07]" />
-        <motion.circle
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-wash/[0.07]" />
+        <circle
           cx={size / 2}
           cy={size / 2}
           r={r}
           fill="none"
           strokeWidth={stroke}
           strokeLinecap="round"
-          className={arcClassName}
+          className={cn("transition-[stroke-dashoffset] duration-700 ease-out", arcClassName)}
           strokeDasharray={c}
-          initial={{ strokeDashoffset: c }}
-          animate={{ strokeDashoffset: c * (1 - pct / 100) }}
-          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+          strokeDashoffset={c * (1 - pct / 100)}
         />
       </svg>
       <div className="absolute inset-0 flex items-center justify-center text-center">{children}</div>

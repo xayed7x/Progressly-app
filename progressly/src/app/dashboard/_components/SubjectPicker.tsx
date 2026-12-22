@@ -46,7 +46,7 @@ export function SubjectPicker({ value, onChange, className, tone = 'sheet' }: Su
               onClick={() => toggle(name)}
               className={cn(
                 'inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors',
-                on ? 'bg-accent text-accent-foreground' : `${idle} text-ink-muted hover:text-ink`
+                on ? 'bg-accent-strong text-accent-foreground' : `${idle} text-ink-muted hover:text-ink`
               )}
             >
               {on && <Check className="h-4 w-4" aria-hidden="true" />}
@@ -74,7 +74,7 @@ export function SubjectPicker({ value, onChange, className, tone = 'sheet' }: Su
           type="submit"
           disabled={!custom.trim()}
           aria-label="Add subject"
-          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${idle} text-ink hover:bg-white/5 disabled:opacity-40`}
+          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${idle} text-ink hover:bg-wash/5 disabled:opacity-40`}
         >
           <Plus className="h-5 w-5" />
         </button>

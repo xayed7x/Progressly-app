@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { Pencil, Trash2 } from "lucide-react";
 import type { ActivityReadWithCategory } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -67,12 +66,9 @@ export default function ActivityCard({
 
   return (
     <>
-      <motion.li
-        layout="position"
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25, delay: Math.min(index, 6) * 0.03 }}
-        className="grid grid-cols-[60px_16px_minmax(0,1fr)] gap-x-3"
+      <li
+        style={{ animationDelay: `${Math.min(index, 6) * 30}ms`, animationFillMode: "backwards" }}
+        className="grid animate-fade-in-up grid-cols-[60px_16px_minmax(0,1fr)] gap-x-3"
       >
         <div className="tnum pt-3 text-right text-xs font-semibold leading-5 text-ink-muted">
           {formatClockTime(activity.start_time)}
@@ -80,7 +76,7 @@ export default function ActivityCard({
 
         {/* Rail */}
         <div className="relative flex justify-center" aria-hidden="true">
-          {!isLast && <span className="absolute bottom-[-4px] top-6 w-px bg-white/10" />}
+          {!isLast && <span className="absolute bottom-[-4px] top-6 w-px bg-wash/10" />}
           <span className="relative z-10 mt-[18px] h-3 w-3 rounded-full ring-4 ring-canvas" style={{ backgroundColor: color }} />
         </div>
 
@@ -122,7 +118,7 @@ export default function ActivityCard({
             </Button>
           </div>
         </div>
-      </motion.li>
+      </li>
 
       <EditActivityDialog
         activity={activity}

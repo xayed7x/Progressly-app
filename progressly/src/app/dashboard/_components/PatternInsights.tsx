@@ -56,9 +56,9 @@ export function PatternInsights({ challengeId }: PatternInsightsProps) {
     switch (type) {
       case 'weak_day': return <AlertTriangle className="w-5 h-5 text-orange-500" />;
       case 'strong_time': return <Target className="w-5 h-5 text-success" />;
-      case 'recovery_speed': return <TrendingUp className="w-5 h-5 text-accent" />;
+      case 'recovery_speed': return <TrendingUp className="w-5 h-5 text-accent-text" />;
       case 'failure_trigger': return <Zap className="w-5 h-5 text-warning" />;
-      default: return <Lightbulb className="w-5 h-5 text-accent" />;
+      default: return <Lightbulb className="w-5 h-5 text-accent-text" />;
     }
   };
 

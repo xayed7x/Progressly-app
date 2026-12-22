@@ -155,13 +155,13 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
                 <div 
                   className={`h-8 w-8 rounded-full flex items-center justify-center text-sm font-semibold transition-colors duration-200
                     ${currentStep >= step 
-                      ? 'bg-accent text-accent-foreground' 
+                      ? 'bg-accent-strong text-accent-foreground' 
                       : 'bg-surface text-ink-muted'}`}
                 >
                   {currentStep > step ? <Check className="w-4 h-4" /> : step}
                 </div>
                 {step < 4 && (
-                  <div className={`w-8 h-0.5 rounded-full mx-1 ${currentStep > step ? 'bg-accent' : 'bg-white/10'}`} />
+                  <div className={`w-8 h-0.5 rounded-full mx-1 ${currentStep > step ? 'bg-accent' : 'bg-wash/10'}`} />
                 )}
               </div>
             ))}
@@ -226,7 +226,7 @@ export function ChallengeSetup({ isOpen, onClose, onComplete, categories }: Chal
                   variant="outline" 
                   size="sm"
                   onClick={() => setShowAddCommitment(true)}
-                  className="text-accent hover:bg-raised/70"
+                  className="text-accent-text hover:bg-raised/70"
                 >
                   <Plus className="w-4 h-4 mr-1" /> Add Commitment
                 </Button>

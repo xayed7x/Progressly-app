@@ -27,7 +27,7 @@ export function HoursStepper({ hours, onChange, min = 0.5, max = 16, label = 'Ho
         onClick={() => onChange(clamp(hours - STEP))}
         disabled={hours <= min}
         aria-label="Less time"
-        className={`flex h-14 w-14 items-center justify-center rounded-xl ${inner} text-ink hover:bg-white/5 disabled:opacity-40`}
+        className={`flex h-14 w-14 items-center justify-center rounded-xl ${inner} text-ink hover:bg-wash/5 disabled:opacity-40`}
       >
         <Minus className="h-5 w-5" />
       </button>
@@ -46,7 +46,7 @@ export function HoursStepper({ hours, onChange, min = 0.5, max = 16, label = 'Ho
         onClick={() => onChange(clamp(hours + STEP))}
         disabled={hours >= max}
         aria-label="More time"
-        className={`flex h-14 w-14 items-center justify-center rounded-xl ${inner} text-ink hover:bg-white/5 disabled:opacity-40`}
+        className={`flex h-14 w-14 items-center justify-center rounded-xl ${inner} text-ink hover:bg-wash/5 disabled:opacity-40`}
       >
         <Plus className="h-5 w-5" />
       </button>

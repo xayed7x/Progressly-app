@@ -183,7 +183,7 @@ export function BuddiesPanel({
           {/* ---------- invite ---------- */}
           <section aria-labelledby="inv-h">
             <h3 id="inv-h" className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
-              <UserPlus className="h-4 w-4 text-accent" aria-hidden="true" />
+              <UserPlus className="h-4 w-4 text-accent-text" aria-hidden="true" />
               Invite a friend
             </h3>
             {code ? (
@@ -283,7 +283,14 @@ export function BuddiesPanel({
               <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface">
                 {buddies!.summaries.map((b) => (
                   <li key={b.buddy_id} className="flex min-h-[56px] items-center justify-between gap-3 px-4">
-                    <span className="min-w-0 truncate text-[15px] font-medium text-ink">{b.display_name}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-[15px] font-medium text-ink">{b.display_name}</span>
+                      <span className="tnum block truncate text-xs text-ink-muted">
+                        {formatMinutes(b.studied_minutes)}
+                        {b.target_minutes > 0 && ` / ${formatMinutes(b.target_minutes)}`} today
+                        {b.is_live && <span className="font-semibold text-accent-text"> · studying now{b.live_subject ? `: ${b.live_subject}` : ''}</span>}
+                      </span>
+                    </span>
                     {confirmRemove === b.buddy_id ? (
                       <span className="flex shrink-0 items-center gap-2">
                         <Button
@@ -323,7 +330,7 @@ export function BuddiesPanel({
           {/* ---------- rooms ---------- */}
           <section aria-labelledby="room-h">
             <h3 id="room-h" className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
-              <Users className="h-4 w-4 text-accent" aria-hidden="true" />
+              <Users className="h-4 w-4 text-accent-text" aria-hidden="true" />
               Study rooms <span className="font-normal text-ink-muted">(up to 6 people)</span>
             </h3>
             {(buddies?.rooms ?? []).length > 0 && (
@@ -406,7 +413,7 @@ export function BuddiesPanel({
               <span
                 className={cn(
                   'relative h-7 w-12 shrink-0 rounded-full transition-colors',
-                  live ? 'bg-accent' : 'bg-white/15'
+                  live ? 'bg-accent' : 'bg-wash/15'
                 )}
                 aria-hidden="true"
               >

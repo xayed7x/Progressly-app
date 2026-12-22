@@ -11,6 +11,7 @@
  */
 
 import { useState, useEffect, useMemo, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import useSWR, { useSWRConfig } from 'swr';
 import { parseISO, addDays, format } from 'date-fns';
 import { Moon, Target } from 'lucide-react';
@@ -18,23 +19,16 @@ import { Moon, Target } from 'lucide-react';
 // NOT RENDERED ON PURPOSE: DailyCoachInsight (needs a real AI endpoint), PatternInsights
 // (pattern detection is never run) and VoiceLogging (not functional yet). Keep them
 // out of this page until those features are finished - see MIGRATION_PLAN.md.
-import { ChallengeSetup } from './_components/ChallengeSetup';
-import { EndOfDaySummary } from './_components/EndOfDaySummary';
 import { DashboardLoading } from './_components/DashboardLoading';
 import { TodayHeader } from './_components/TodayHeader';
 import { FocusTimer } from './_components/FocusTimer';
 import { TodayTimeline } from './_components/TodayTimeline';
-import { HundredDayGrid } from './_components/HundredDayGrid';
 import { StudyOverview } from './_components/StudyOverview';
 import { StreakStrip } from './_components/StreakStrip';
-import { QuickSetup } from './_components/QuickSetup';
 import { StudySetupCard } from './_components/StudySetupCard';
-import { TargetSheet } from './_components/TargetSheet';
-import { BuddiesSheet } from './_components/BuddiesSheet';
 import { InstallBanner } from '../_components/InstallBanner';
-import { DaySummarySheet } from './_components/DaySummarySheet';
-import { AddSessionSheet } from './_components/AddSessionSheet';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
+import type { TargetTab } from './_components/TargetSheet';
 import { Button } from '@/components/ui/button';
 import { useDashboard, useActivitiesForDate, createChallengeRequest } from '@/hooks/useDashboard';
 import { useBuddies } from '@/hooks/useStudy';
@@ -59,6 +53,25 @@ import { defaultActivityCategories } from '@/lib/constants';
 
 const DATE_FORMAT = 'yyyy-MM-dd';
 
+// Sheets and dialogs are not needed for the first paint: they load (as separate chunks) the first time they open.
+const ChallengeSetup = dynamic(() => import('./_components/ChallengeSetup').then((m) => m.ChallengeSetup), { ssr: false });
+const EndOfDaySummary = dynamic(() => import('./_components/EndOfDaySummary').then((m) => m.EndOfDaySummary), { ssr: false });
+const HundredDayGrid = dynamic(() => import('./_components/HundredDayGrid').then((m) => m.HundredDayGrid), { ssr: false });
+const QuickSetup = dynamic(() => import('./_components/QuickSetup').then((m) => m.QuickSetup), { ssr: false });
+const TargetSheet = dynamic(() => import('./_components/TargetSheet').then((m) => m.TargetSheet), { ssr: false });
+const BuddiesSheet = dynamic(() => import('./_components/BuddiesSheet').then((m) => m.BuddiesSheet), { ssr: false });
+const DaySummarySheet = dynamic(() => import('./_components/DaySummarySheet').then((m) => m.DaySummarySheet), { ssr: false });
+const AddSessionSheet = dynamic(() => import('./_components/AddSessionSheet').then((m) => m.AddSessionSheet), { ssr: false });
+
+/** True from the first time `flag` is true: lets a lazy sheet mount on first open and then stay mounted (so it can animate closed). */
+function useEverTrue(flag: boolean): boolean {
+  const [ever, setEver] = useState(flag);
+  useEffect(() => {
+    if (flag) setEver(true);
+  }, [flag]);
+  return ever || flag;
+}
+
 export default function DashboardClientPage() {
   const user = useUser();
   const { data, isLoading, mutate } = useDashboard();
@@ -75,9 +88,13 @@ export default function DashboardClientPage() {
   const [quickMode, setQuickMode] = useState<'default' | 'attach' | 'new'>('default');
   const [showAllDays, setShowAllDays] = useState(false);
   const [showBuddies, setShowBuddies] = useState(false);
-  const [targetSheet, setTargetSheet] = useState<'today' | 'tomorrow' | null>(null);
+  const [targetSheet, setTargetSheet] = useState<TargetTab | null>(null);
   const [runningSession, setRunningSession] = useState<{ name: string; startTime: string } | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const mountQuick = useEverTrue(showQuickSetup);
+  const mountTarget = useEverTrue(targetSheet !== null);
+  const mountBuddies = useEverTrue(showBuddies);
+  const mountGrid = useEverTrue(showAllDays);
 
   // The server decides which wake-to-wake day the user is living (in THEIR timezone).
   const effectiveDate = data?.effective_date ?? null;
@@ -172,8 +189,15 @@ export default function DashboardClientPage() {
 
   // Keeps "studying now" durations and the running session's minutes fresh.
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(id);
+    const tick = () => {
+      if (!document.hidden) setNow(Date.now());
+    };
+    const id = setInterval(tick, 30_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', tick);
+    };
   }, []);
 
   const challenge = data?.challenge ?? null;
@@ -299,8 +323,8 @@ export default function DashboardClientPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-xl px-4 pb-8 pt-6 md:px-6 md:pt-10">
-      <div className="space-y-4">
+    <div className="mx-auto w-full max-w-xl px-4 pb-8 pt-4 md:px-6 md:pt-10">
+      <div className="space-y-3">
         <InstallBanner />
 
         <TodayHeader
@@ -309,6 +333,7 @@ export default function DashboardClientPage() {
           dayNumber={dayNumber}
           totalDays={activeChallenge?.duration_days ?? 100}
           challengeCompleted={!!completedChallenge}
+          streak={data.stats?.current_streak ?? 0}
           onEndDay={() => setShowEndDaySheet(true)}
         />
 
@@ -323,11 +348,8 @@ export default function DashboardClientPage() {
             daysToExam={daysToExam}
             buddies={buddies?.summaries ?? []}
             buddiesAvailable={studyAvailable && !!study}
-            now={now}
             runningNow={liveMinutes > 0 || (!!runningSession && isStudyCategory(runningSession.name, subjects))}
-            tomorrowTarget={study ? study.tomorrow_target_minutes : null}
-            onEditToday={() => (study ? setTargetSheet('today') : startSetup())}
-            onEditTomorrow={() => (study ? setTargetSheet('tomorrow') : startSetup())}
+            onEditTarget={() => (study ? setTargetSheet('today') : startSetup())}
             onOpenBuddies={() => setShowBuddies(true)}
           />
         ) : (
@@ -336,7 +358,7 @@ export default function DashboardClientPage() {
             <p className="mt-1 text-sm text-ink-muted">
               Pick your subjects and a daily target. Takes 20 seconds, and you can study with friends.
             </p>
-            <Button className="mt-4 w-full" size="lg" onClick={startSetup}>
+            <Button variant="secondary" className="mt-4 w-full" size="lg" onClick={startSetup}>
               <Target aria-hidden="true" />
               {completedChallenge ? 'Start a new 100 days' : 'Set up my study plan'}
             </Button>
@@ -373,6 +395,7 @@ export default function DashboardClientPage() {
         />
       </div>
 
+      {mountGrid && (
       <BottomSheet
         open={showAllDays}
         onOpenChange={setShowAllDays}
@@ -393,7 +416,9 @@ export default function DashboardClientPage() {
           bare
         />
       </BottomSheet>
+      )}
 
+      {mountQuick && (
       <QuickSetup
         open={showQuickSetup}
         onOpenChange={setShowQuickSetup}
@@ -408,29 +433,35 @@ export default function DashboardClientPage() {
           setShowChallengeSetup(true);
         }}
       />
+      )}
 
-      {study && (
+      {study && mountTarget && (
         <TargetSheet
           open={targetSheet !== null}
           onOpenChange={(o) => !o && setTargetSheet(null)}
-          which={targetSheet ?? 'today'}
-          date={targetSheet === 'tomorrow' ? addCalendarDays(effectiveDate, 1) : effectiveDate}
-          currentMinutes={targetSheet === 'tomorrow' ? study.tomorrow_target_minutes : study.today_target_minutes}
+          initialTab={targetSheet ?? 'today'}
+          todayDate={effectiveDate}
+          tomorrowDate={addCalendarDays(effectiveDate, 1)}
+          todayMinutes={study.today_target_minutes}
+          tomorrowMinutes={study.tomorrow_target_minutes}
           onSaved={refreshStudy}
         />
       )}
 
-      <BuddiesSheet
-        open={showBuddies}
-        onOpenChange={setShowBuddies}
-        buddies={buddies}
-        showLiveStatus={study?.profile.show_live_status ?? true}
-        displayName={(study?.profile.display_name || firstName).split(' ')[0]}
-        dayNumber={dayNumber}
-        studiedMinutes={studied}
-        onChanged={refreshStudy}
-      />
+      {mountBuddies && (
+        <BuddiesSheet
+          open={showBuddies}
+          onOpenChange={setShowBuddies}
+          buddies={buddies}
+          showLiveStatus={study?.profile.show_live_status ?? true}
+          displayName={(study?.profile.display_name || firstName).split(' ')[0]}
+          dayNumber={dayNumber}
+          studiedMinutes={studied}
+          onChanged={refreshStudy}
+        />
+      )}
 
+      {!!summary && (
       <DaySummarySheet
         open={!!summary}
         onOpenChange={(o) => !o && setSummary(null)}
@@ -442,7 +473,9 @@ export default function DashboardClientPage() {
         metric={summaryMetric}
         onAddSession={(date) => setAddSessionDate(date)}
       />
+      )}
 
+      {!!addSessionDate && (
       <AddSessionSheet
         open={!!addSessionDate}
         onOpenChange={(o) => !o && setAddSessionDate(null)}
@@ -452,6 +485,7 @@ export default function DashboardClientPage() {
         onActivityLogged={handleActivityLogged}
         addOptimisticActivity={addOptimisticActivity}
       />
+      )}
 
       <BottomSheet
         open={showEndDaySheet}
@@ -479,6 +513,7 @@ export default function DashboardClientPage() {
         </div>
       </BottomSheet>
 
+      {showChallengeSetup && (
       <ChallengeSetup
         isOpen={showChallengeSetup}
         onClose={() => setShowChallengeSetup(false)}
@@ -488,8 +523,9 @@ export default function DashboardClientPage() {
         }}
         categories={sortedCategories}
       />
+      )}
 
-      {activeChallenge && (
+      {activeChallenge && showEndOfDay && (
         <EndOfDaySummary
           isOpen={showEndOfDay}
           onClose={() => setShowEndOfDay(false)}

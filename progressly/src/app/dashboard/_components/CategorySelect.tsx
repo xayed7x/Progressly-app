@@ -125,7 +125,7 @@ export default function CategorySelect({
             setValue(String(cat.id));
           }}
         >
-          <div className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg p-2 text-sm text-ink-muted hover:bg-white/5 hover:text-ink">
+          <div className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg p-2 text-sm text-ink-muted hover:bg-wash/5 hover:text-ink">
             <PlusCircle size={16} />
             <span>Create New Category</span>
           </div>

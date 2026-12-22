@@ -46,7 +46,7 @@ export default function DesktopSidebar() {
                     isActive ? "bg-raised text-ink" : "text-ink-muted hover:bg-raised/60 hover:text-ink"
                   }`}
                 >
-                  <link.icon className={`h-5 w-5 ${isActive ? "text-accent" : ""}`} />
+                  <link.icon className={`h-5 w-5 ${isActive ? "text-accent-text" : ""}`} />
                   {link.label}
                 </Link>
               </li>
@@ -65,7 +65,7 @@ export default function DesktopSidebar() {
               <Image src={profilePicture} alt="" fill className="object-cover" unoptimized />
             </span>
           ) : (
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-raised text-sm font-bold text-accent">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-raised text-sm font-bold text-accent-text">
               {displayName.charAt(0).toUpperCase()}
             </span>
           )}

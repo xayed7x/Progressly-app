@@ -27,13 +27,13 @@ export function BottomSheet({ open, onOpenChange, title, description, children, 
           // Don't auto-focus the close button (it showed a focus ring on every open); focus stays trapped in the sheet.
           onOpenAutoFocus={(e) => e.preventDefault()}
           className={cn(
-            "fixed inset-x-0 bottom-0 z-[61] mx-auto flex max-h-[88dvh] w-full max-w-lg flex-col rounded-t-3xl bg-raised pb-safe shadow-sheet outline-none",
+            "fixed inset-x-0 bottom-0 z-[61] mx-auto flex max-h-[88dvh] w-full max-w-lg flex-col rounded-t-3xl bg-overlay pb-safe shadow-sheet outline-none",
             "data-[state=open]:animate-sheet-up data-[state=closed]:animate-sheet-down",
             "md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-3xl md:data-[state=open]:animate-in md:data-[state=open]:fade-in-0 md:data-[state=closed]:animate-out md:data-[state=closed]:fade-out-0",
             className
           )}
         >
-          <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-white/15 md:hidden" aria-hidden="true" />
+          <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-wash/15 md:hidden" aria-hidden="true" />
           <div className="flex items-start justify-between gap-4 px-5 pb-2 pt-4">
             <div className="min-w-0">
               <DialogPrimitive.Title className="text-lg font-bold text-ink">{title}</DialogPrimitive.Title>
@@ -46,7 +46,7 @@ export function BottomSheet({ open, onOpenChange, title, description, children, 
               )}
             </div>
             <DialogPrimitive.Close
-              className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-white/5 hover:text-ink"
+              className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-wash/5 hover:text-ink"
               aria-label="Close"
             >
               <X className="h-5 w-5" />

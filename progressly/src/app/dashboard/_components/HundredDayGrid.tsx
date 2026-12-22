@@ -56,7 +56,7 @@ export function HundredDayGrid({ challenge, effectiveDate, onSelectDay, onStartC
       <section aria-labelledby="grid-heading" className={shell}>
         <div className="grid grid-cols-10 gap-1.5 opacity-60" aria-hidden="true">
           {Array.from({ length: 100 }, (_, i) => (
-            <span key={i} className="aspect-square rounded-[5px] bg-white/[0.05]" />
+            <span key={i} className="aspect-square rounded-[5px] bg-wash/[0.05]" />
           ))}
         </div>
         <h2 id="grid-heading" className="mt-5 text-lg font-bold text-ink">
@@ -108,9 +108,9 @@ export function HundredDayGrid({ challenge, effectiveDate, onSelectDay, onStartC
                 'aspect-square rounded-[5px] transition-transform focus-visible:z-10 enabled:active:scale-90',
                 c.state === 'done' && 'bg-accent',
                 c.state === 'partial' && 'bg-accent/35',
-                c.state === 'missed' && 'bg-white/[0.09]',
+                c.state === 'missed' && 'bg-wash/[0.09]',
                 c.state === 'today' && 'bg-accent/10 ring-2 ring-inset ring-accent',
-                c.state === 'future' && 'bg-transparent shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]'
+                c.state === 'future' && 'bg-transparent shadow-[inset_0_0_0_1px_rgb(var(--wash)/0.08)]'
               )}
             />
           ))}

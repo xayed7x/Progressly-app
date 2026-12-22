@@ -69,11 +69,11 @@ interface ChallengeInfo {
 }
 
 
-// Chart palette: the amber accent on muted neutrals, readable on the dark canvas.
-const ACCENT = "#F5B83D";
-const AXIS = "#9A9AA3";
-const GRID = "rgba(255,255,255,0.06)";
-const TOOLTIP_STYLE = { background: "#1D2029", border: "none", borderRadius: 12, color: "#ECEAE4" } as const;
+// Chart palette: theme tokens (CSS variables), so charts follow light/dark.
+const ACCENT = "rgb(var(--accent))";
+const AXIS = "rgb(var(--ink-muted))";
+const GRID = "rgb(var(--wash) / 0.08)";
+const TOOLTIP_STYLE = { background: "rgb(var(--overlay))", border: "none", borderRadius: 12, color: "rgb(var(--ink))" } as const;
 
 const formatDuration = formatMinutes;
 
@@ -195,7 +195,7 @@ export default function AnalyticsPage() {
                   <div className="flex items-baseline justify-between">
                     <h2 id="sprint-heading" className="text-lg font-bold text-ink">{challenge.name}</h2>
                     <p className="tnum text-sm text-ink-muted">
-                      Day <span className="font-bold text-accent">{challenge.progress.dayNumber}</span> of {challenge.duration_days}
+                      Day <span className="font-bold text-accent-text">{challenge.progress.dayNumber}</span> of {challenge.duration_days}
                     </p>
                   </div>
                   <ProgressBar className="mt-3" value={challenge.progress.percentComplete} label="Sprint progress" />
@@ -214,7 +214,7 @@ export default function AnalyticsPage() {
                     </div>
                   </div>
                   <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-line pt-4">
-                    <div><dt className="flex items-center gap-1 text-xs text-ink-muted"><Flame className="h-3.5 w-3.5 text-accent" aria-hidden="true" />Streak</dt><dd className="tnum mt-1 text-xl font-extrabold">{stats?.current_streak ?? 0}<span className="ml-0.5 text-sm font-semibold text-ink-muted">d</span></dd></div>
+                    <div><dt className="flex items-center gap-1 text-xs text-ink-muted"><Flame className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />Streak</dt><dd className="tnum mt-1 text-xl font-extrabold">{stats?.current_streak ?? 0}<span className="ml-0.5 text-sm font-semibold text-ink-muted">d</span></dd></div>
                     <div><dt className="text-xs text-ink-muted">Best streak</dt><dd className="tnum mt-1 text-xl font-extrabold">{stats?.longest_streak ?? 0}<span className="ml-0.5 text-sm font-semibold text-ink-muted">d</span></dd></div>
                     <div><dt className="text-xs text-ink-muted">Days left</dt><dd className="tnum mt-1 text-xl font-extrabold">{challenge.progress.daysRemaining}</dd></div>
                   </dl>
@@ -242,7 +242,7 @@ export default function AnalyticsPage() {
                           <span className="font-medium text-ink">{cat.name}</span>
                           <span className="tnum text-ink-muted">{formatDuration(cat.duration)}</span>
                         </div>
-                        <ProgressBar value={(cat.duration / topMax) * 100} barClassName={idx === 0 ? "bg-accent" : "bg-white/35"} label={cat.name} />
+                        <ProgressBar value={(cat.duration / topMax) * 100} barClassName={idx === 0 ? "bg-accent" : "bg-wash/35"} label={cat.name} />
                       </li>
                     ))}
                   </ul>
@@ -275,7 +275,7 @@ export default function AnalyticsPage() {
                         <XAxis dataKey="date" stroke="none" tick={{ fill: AXIS, fontSize: 11 }} minTickGap={24}
                           tickFormatter={(v) => { const d = new Date(v); return `${d.getMonth() + 1}/${d.getDate()}`; }} />
                         <YAxis stroke="none" tick={{ fill: AXIS, fontSize: 11 }} tickFormatter={(v) => `${Math.round(v / 60)}h`} />
-                        <Tooltip contentStyle={TOOLTIP_STYLE} labelStyle={{ color: "#ECEAE4" }} itemStyle={{ color: ACCENT }}
+                        <Tooltip contentStyle={TOOLTIP_STYLE} labelStyle={{ color: "rgb(var(--ink))" }} itemStyle={{ color: ACCENT }}
                           formatter={(v) => [formatDuration(v as number), "Total"]} labelFormatter={(l) => new Date(l).toLocaleDateString()} />
                         <Line type="monotone" dataKey="total" stroke={ACCENT} strokeWidth={2.5} dot={false} activeDot={{ r: 5, fill: ACCENT }} />
                       </LineChart>
@@ -295,7 +295,7 @@ export default function AnalyticsPage() {
                         <CartesianGrid stroke={GRID} vertical={false} />
                         <XAxis dataKey="date" stroke="none" tick={{ fill: AXIS, fontSize: 11 }} tickFormatter={(v) => ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][new Date(v).getDay()]} />
                         <YAxis stroke="none" tick={{ fill: AXIS, fontSize: 11 }} tickFormatter={(v) => `${Math.round(v / 60)}h`} />
-                        <Tooltip cursor={{ fill: "rgba(255,255,255,0.04)" }} contentStyle={TOOLTIP_STYLE} itemStyle={{ color: ACCENT }} formatter={(v) => [formatDuration(v as number), "Total"]} />
+                        <Tooltip cursor={{ fill: "rgb(var(--wash) / 0.05)" }} contentStyle={TOOLTIP_STYLE} itemStyle={{ color: ACCENT }} formatter={(v) => [formatDuration(v as number), "Total"]} />
                         <Bar dataKey="total" fill={ACCENT} radius={[6, 6, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
@@ -343,9 +343,9 @@ export default function AnalyticsPage() {
                               <p className="font-semibold text-ink">{new Date(day.date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</p>
                               <p className="text-xs text-ink-muted">Day {day.dayNumber}</p>
                             </div>
-                            <p className={`tnum text-2xl font-extrabold ${pct >= 70 ? "text-accent" : "text-ink-muted"}`}>{pct}%</p>
+                            <p className={`tnum text-2xl font-extrabold ${pct >= 70 ? "text-accent-text" : "text-ink-muted"}`}>{pct}%</p>
                           </div>
-                          <ProgressBar value={pct} barClassName={pct >= 100 ? "bg-success" : pct >= 70 ? "bg-accent" : "bg-white/35"} label={`Day ${day.dayNumber} completion`} />
+                          <ProgressBar value={pct} barClassName={pct >= 100 ? "bg-success" : pct >= 70 ? "bg-accent" : "bg-wash/35"} label={`Day ${day.dayNumber} completion`} />
                           {day.commitmentDetails.length > 0 && (
                             <ul className="mt-3 space-y-1.5">
                               {day.commitmentDetails.map((c, idx) => (

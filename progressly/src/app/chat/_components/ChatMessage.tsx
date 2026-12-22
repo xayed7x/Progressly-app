@@ -46,7 +46,7 @@ export function ChatMessage({ message, isStreaming = false }: ChatMessageProps) 
                 em: ({ children }) => <em className="italic">{children}</em>,
                 code: ({ className, children, ...props }) =>
                   !className ? (
-                    <code className="rounded-md bg-raised px-1.5 py-0.5 font-mono text-[13px] text-accent" {...props}>
+                    <code className="rounded-md bg-raised px-1.5 py-0.5 font-mono text-[13px] text-accent-text" {...props}>
                       {children}
                     </code>
                   ) : (
@@ -60,7 +60,7 @@ export function ChatMessage({ message, isStreaming = false }: ChatMessageProps) 
                 ),
                 hr: () => <hr className="my-4 border-line" />,
                 a: ({ href, children }) => (
-                  <a href={href} className="font-medium text-accent underline underline-offset-2" target="_blank" rel="noopener noreferrer">
+                  <a href={href} className="font-medium text-accent-text underline underline-offset-2" target="_blank" rel="noopener noreferrer">
                     {children}
                   </a>
                 ),

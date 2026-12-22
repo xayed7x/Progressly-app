@@ -22,14 +22,14 @@ export function StudySetupCard({ data, onStart }: StudySetupCardProps) {
       className="rounded-3xl bg-accent/10 p-5 ring-1 ring-inset ring-accent/40"
     >
       <h2 id="study-setup-h" className="flex items-center gap-2 text-lg font-extrabold text-ink">
-        <GraduationCap className="h-5 w-5 text-accent" aria-hidden="true" />
+        <GraduationCap className="h-5 w-5 text-accent-text" aria-hidden="true" />
         Set up your study profile (1 min)
       </h2>
       <p className="mt-1 text-sm text-ink-muted">
         Pick your subjects and daily target to unlock subject timers and study buddies. Your current plan and
         progress stay as they are.
       </p>
-      <Button className="mt-4 w-full" size="lg" onClick={onStart}>
+      <Button variant="secondary" className="mt-4 w-full" size="lg" onClick={onStart}>
         Set up my profile
       </Button>
     </section>

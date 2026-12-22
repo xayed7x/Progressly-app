@@ -46,7 +46,7 @@ export default function HomePage() {
                     ? "bg-accent/35"
                     : i === 17
                       ? "bg-accent/10 ring-2 ring-inset ring-accent"
-                      : "bg-white/[0.06]")
+                      : "bg-wash/[0.06]")
               }
             />
           ))}

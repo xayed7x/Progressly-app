@@ -105,7 +105,7 @@ export default function ActivityLogger({
     <form ref={formRef} action={handleFormSubmit} className="space-y-4">
       {isLateNightSession && (
         <div className="flex items-center gap-2 rounded-xl bg-raised px-3 py-2.5 text-sm text-ink-muted">
-          <Moon className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+          <Moon className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
           <span>Still in your {format(selectedDate, "MMM d")} day</span>
         </div>
       )}

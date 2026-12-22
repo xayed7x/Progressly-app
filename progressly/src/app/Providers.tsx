@@ -1,6 +1,5 @@
 'use client';
 
-import { MotionConfig } from "framer-motion";
 import { Toaster } from "@/components/ui/toaster";
 import { PwaUpdater } from "@/components/PwaUpdater";
 import BottomNav from "./_components/BottomNav";
@@ -16,8 +15,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   const showChrome = APP_ROUTES.some((r) => pathname === r || pathname.startsWith(r + "/"));
 
   return (
-    // reducedMotion="user": every Framer Motion animation honours prefers-reduced-motion.
-    <MotionConfig reducedMotion="user">
+    <>
       <div className="flex min-h-dvh flex-col bg-canvas font-sans text-ink">
         {showChrome && <DesktopSidebar />}
 
@@ -30,6 +28,6 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       </div>
       <PwaUpdater />
       <Toaster />
-    </MotionConfig>
+    </>
   );
 }

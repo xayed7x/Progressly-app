@@ -8,7 +8,6 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { format } from 'date-fns';
-import { motion } from 'framer-motion';
 import { Play, Square, AlertTriangle, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -363,17 +362,12 @@ export function FocusTimer({
     <section
       id="focus-timer"
       aria-label="Focus timer"
-      className="rounded-3xl bg-surface p-5 shadow-[inset_0_0_0_1px_var(--line)]"
+      className="rounded-3xl bg-surface p-4 shadow-[inset_0_0_0_1px_var(--line)]"
     >
       {running ? (
         <div className="flex flex-col items-center py-2 text-center">
           <div className="flex items-center gap-2 text-sm font-semibold text-ink-muted">
-            <motion.span
-              className="h-2.5 w-2.5 rounded-full bg-accent"
-              animate={{ scale: [1, 1.5, 1], opacity: [1, 0.45, 1] }}
-              transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
-              aria-hidden="true"
-            />
+            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-accent" aria-hidden="true" />
             {running.categoryName}
           </div>
           <div
@@ -435,9 +429,9 @@ export function FocusTimer({
             )}
           </div>
 
-          <Button size="lg" className="mt-5 h-16 w-full rounded-2xl text-lg" onClick={handleStart} disabled={!selected}>
+          <Button size="lg" className="mt-4 h-16 w-full rounded-2xl text-lg" onClick={handleStart} disabled={!selected}>
             <Play className="!size-5 fill-current" aria-hidden="true" />
-            {selected && selected.name.toLowerCase() !== 'study' ? `Start ${selected.name}` : 'Start studying'}
+            {selected ? `Start ${selected.name}` : 'Start studying'}
           </Button>
         </>
       )}
@@ -448,7 +442,7 @@ export function FocusTimer({
         </p>
       )}
 
-      <div className="mt-2 flex justify-center">
+      <div className="mt-1 flex justify-center">
         <button
           onClick={onAddPastSession}
           className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-ink-muted transition-colors hover:text-ink"

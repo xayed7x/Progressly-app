@@ -57,7 +57,7 @@ export function ChatInput({ onSubmit, disabled }: ChatInputProps) {
           aria-label="Send message"
           className={cn(
             'flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-raised',
-            canSend ? 'bg-accent text-accent-foreground hover:bg-accent/90' : 'bg-white/5 text-ink-muted'
+            canSend ? 'bg-accent-strong text-accent-foreground hover:bg-accent-strong/90' : 'bg-wash/5 text-ink-muted'
           )}
         >
           <ArrowUp className="h-5 w-5" />

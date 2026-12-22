@@ -67,7 +67,7 @@ export default function ChatPage() {
     // Height = viewport minus the mobile tab bar, so the input rides above the nav and the keyboard.
     <div className="mx-auto flex h-[calc(100dvh-5rem-env(safe-area-inset-bottom))] w-full max-w-3xl flex-col md:h-dvh">
       <header className="flex shrink-0 items-center gap-3 px-4 pb-3 pt-5 md:pt-8">
-        <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-raised text-accent">
+        <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-raised text-accent-text">
           <Sparkles className="h-5 w-5" aria-hidden="true" />
         </span>
         <div>
@@ -125,7 +125,7 @@ export default function ChatPage() {
           <button
             onClick={scrollToBottom}
             aria-label="Scroll to latest message"
-            className="sticky bottom-3 left-1/2 z-10 mx-auto flex h-11 w-11 -translate-x-1/2 items-center justify-center rounded-full bg-raised text-ink shadow-lg ring-1 ring-white/10"
+            className="sticky bottom-3 left-1/2 z-10 mx-auto flex h-11 w-11 -translate-x-1/2 items-center justify-center rounded-full bg-raised text-ink shadow-lg ring-1 ring-wash/10"
           >
             <ArrowDown className="h-5 w-5" />
           </button>

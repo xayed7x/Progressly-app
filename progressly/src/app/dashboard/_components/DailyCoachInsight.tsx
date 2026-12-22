@@ -77,7 +77,7 @@ export function DailyCoachInsight({ challengeId, userId, onOpenChat }: DailyCoac
       <CardContent className="py-4">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center flex-shrink-0">
-            <Sparkles className="w-5 h-5 text-accent" />
+            <Sparkles className="w-5 h-5 text-accent-text" />
           </div>
           <div className="flex-1 min-w-0">
             <Typography variant="body-sm" weight="medium" className="mb-1">Coach Insight</Typography>
@@ -86,7 +86,7 @@ export function DailyCoachInsight({ challengeId, userId, onOpenChat }: DailyCoac
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-xs h-7 text-accent hover:text-accent hover:bg-white/5"
+                className="text-xs h-7 text-accent-text hover:text-accent-text hover:bg-wash/5"
                 onClick={onOpenChat}
               >
                 <MessageCircle className="w-3 h-3 mr-1" />
@@ -95,7 +95,7 @@ export function DailyCoachInsight({ challengeId, userId, onOpenChat }: DailyCoac
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7 text-ink-muted hover:text-white hover:bg-white/5"
+                className="h-7 w-7 text-ink-muted hover:text-white hover:bg-wash/5"
                 onClick={handleRefresh}
               >
                 <RefreshCw className="w-3 h-3" />

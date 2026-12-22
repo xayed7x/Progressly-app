@@ -25,18 +25,18 @@ export function InstallBanner() {
       aria-label="Install the app"
       className="flex items-center gap-3 rounded-2xl bg-surface p-3 pl-4 shadow-[inset_0_0_0_1px_var(--line)]"
     >
-      <Download className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+      <Download className="h-5 w-5 shrink-0 text-accent-text" aria-hidden="true" />
       <p className="min-w-0 flex-1 text-sm text-ink">
         <span className="font-semibold">Add Progressly to your home screen</span>
         <span className="text-ink-muted"> for one-tap studying.</span>
       </p>
-      <Button size="sm" onClick={onInstall}>
+      <Button size="sm" variant="secondary" onClick={onInstall}>
         Install
       </Button>
       <button
         onClick={dismissBanner}
         aria-label="Dismiss"
-        className="-mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-white/5 hover:text-ink"
+        className="-mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-wash/5 hover:text-ink"
       >
         <X className="h-4 w-4" />
       </button>
